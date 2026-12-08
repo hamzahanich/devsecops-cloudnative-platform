@@ -1,0 +1,31 @@
+name: Repository validation
+
+on:
+  push:
+    branches:
+      - main
+      - recovery/48-hour-devsecops
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate shell syntax
+        run: |
+          find cluster ebpf-tetragon monitoring scenarios scripts supply-chain network-security -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+      - name: Validate controller Python syntax
+        run: python -m py_compile network-security/auto-quarantine/quarantine-controller.py
+      - name: Validate YAML syntax
+        run: |
+          python -m pip install --disable-pip-version-check yamllint
+          yamllint -d relaxed cluster ebpf-tetragon kyverno monitoring network-security supply-chain scenarios
