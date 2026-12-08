@@ -14,14 +14,11 @@ if ! command -v trivy >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "[INFO] Scanning container image for HIGH and CRITICAL vulnerabilities..."
+echo "[INFO] Scanning image and writing a JSON report..."
 trivy image \
   --severity HIGH,CRITICAL \
   --ignore-unfixed \
-  "$IMAGE_TARGET" || true
-
-echo "[INFO] Exporting JSON report to $REPORTS_DIR/trivy-vuln-report.json..."
-trivy image \
+  --exit-code 1 \
   --format json \
   --output "$REPORTS_DIR/trivy-vuln-report.json" \
   "$IMAGE_TARGET"
