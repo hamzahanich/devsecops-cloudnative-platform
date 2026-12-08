@@ -2,7 +2,7 @@
 
 ## Verification status
 
-This review inspected GitHub source at commit `34e32d5` and changes on `recovery/48-hour-devsecops`. It did not have a local checkout or a running Kubernetes cluster. The new GitHub Actions syntax workflow ran once and failed on trailing whitespace in `ebpf-tetragon/values-tetragon.yaml`; that whitespace has been removed, so a follow-up run is required. Therefore no live policy, image-signature, Tetragon, controller, network-connectivity or Prometheus behavior is marked verified.
+This review inspected GitHub source at commit `34e32d5` and changes on `recovery/48-hour-devsecops`. It did not have a local checkout or a running Kubernetes cluster. The new GitHub Actions syntax workflow first failed on trailing whitespace in `ebpf-tetragon/values-tetragon.yaml`. After removing it, run 7 passed shell syntax, controller Python syntax and YAML lint. This does not test Kubernetes runtime behavior or build/scan/sign an image. Therefore no live policy, image-signature, Tetragon, controller, network-connectivity or Prometheus behavior is marked verified.
 
 ## Findings corrected on this branch
 
