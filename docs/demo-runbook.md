@@ -23,9 +23,11 @@ kubectl get crd | grep -E 'tracingpolicies|clusterpolicies'
 Build the demo image, then run the scripts against the exact local image tag:
 
 ```bash
-docker build -f supply-chain/Dockerfile.demo -t secured-app:demo .
-./supply-chain/scan-trivy.sh secured-app:demo
-./supply-chain/generate-sbom.sh secured-app:demo
+IMAGE=localhost:5000/secured-app:demo
+docker build -f supply-chain/Dockerfile.demo -t "$IMAGE" .
+docker push "$IMAGE"
+./supply-chain/scan-trivy.sh "$IMAGE"
+./supply-chain/generate-sbom.sh "$IMAGE"
 ls -lh supply-chain/reports/
 ```
 
@@ -37,11 +39,11 @@ Generate or provide the matching private key, then sign and verify the same imag
 
 ```bash
 ./supply-chain/generate-keys.sh
-./supply-chain/sign-image.sh secured-app:demo
-cosign verify --key supply-chain/keys/cosign.pub secured-app:demo
+./supply-chain/sign-image.sh "$IMAGE"
+cosign verify --key supply-chain/keys/cosign.pub "$IMAGE"
 ```
 
-Expected evidence: Cosign verifies the same image reference. A valid signature establishes signer integrity, not that the image is benign.
+Prerequisite: a registry reachable at `localhost:5000` and configured for the local Docker/Cosign clients. Ensure the public key embedded in `kyverno/policies/06-verify-image-cosign.yaml` matches the generated key before testing admission. Expected evidence: Cosign verifies the same image reference. A valid signature establishes signer integrity, not that the image is benign.
 
 ## 3. Kyverno admission
 
@@ -74,6 +76,8 @@ The scenario manually invokes the controller's test trigger using the local user
 
 
 The scenario requires DNS to work before the label and fail after it. If it does not, record the CNI/network-policy implementation and inspect all policies selecting the Pod before claiming isolation.
+
+Note: `make all` does not run the separate `supply-chain` target. Run the image build/scan/SBOM/signing steps independently.
 
 ## 6. Monitoring
 
