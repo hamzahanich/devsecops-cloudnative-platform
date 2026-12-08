@@ -29,12 +29,22 @@ kubectl run "$POD" \
 kubectl wait --namespace "$NAMESPACE" --for=condition=Ready "pod/$POD" --timeout=60s
 
 echo "--- Test 1A: Observe a denied sensitive-file access attempt ---"
+START_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 kubectl exec -n "$NAMESPACE" "$POD" -- cat /etc/shadow >/dev/null 2>&1 || true
-if kubectl logs -n kube-system -l app.kubernetes.io/name=tetragon -c export-stdout --since=2m | grep -Fq "/etc/shadow"; then
-  echo "[PASS] Tetragon output contains the sensitive-file path."
+FOUND_EVENT=false
+for _ in $(seq 1 15); do
+  if kubectl logs -n kube-system -l app.kubernetes.io/name=tetragon -c export-stdout --timestamps --since-time="$START_TIME" |
+      grep -F "$POD" | grep -Fq "/etc/shadow"; then
+    FOUND_EVENT=true
+    break
+  fi
+  sleep 2
+done
+if [ "$FOUND_EVENT" = true ]; then
+  echo "[PASS] Recent Tetragon output contains both the test Pod and sensitive path."
 else
-  echo "[FAIL] No /etc/shadow event found in recent Tetragon output."
-  kubectl logs -n kube-system -l app.kubernetes.io/name=tetragon -c export-stdout --since=2m || true
+  echo "[FAIL] No matching /etc/shadow event for $POD appeared within 30 seconds."
+  kubectl logs -n kube-system -l app.kubernetes.io/name=tetragon -c export-stdout --timestamps --since-time="$START_TIME" || true
   exit 1
 fi
 
