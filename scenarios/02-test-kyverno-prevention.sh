@@ -65,3 +65,31 @@ else
   echo "[FAIL] Latest tag was admitted or the expected Kyverno denial was absent."
   exit 1
 fi
+
+echo "--- Test 2D: Admit a compliant Pod ---"
+if ! cat <<EOF | kubectl apply -n "$NAMESPACE" -f -; then
+apiVersion: v1
+kind: Pod
+metadata:
+  name: compliant-pod
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+  containers:
+    - name: app
+      image: alpine:3.19.1
+      command: ["sleep", "3600"]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+EOF
+  echo "[FAIL] Compliant Pod was rejected."
+  exit 1
+fi
+kubectl wait --namespace "$NAMESPACE" --for=condition=Ready pod/compliant-pod --timeout=60s
+echo "[PASS] Compliant Pod was admitted and became Ready."
