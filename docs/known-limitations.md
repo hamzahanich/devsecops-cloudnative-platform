@@ -22,7 +22,7 @@ The French and English PFE CV sources were inspected along with the repository a
 - Tetragon policies and controller event parsing have not been loaded or exercised on a live K3s kernel.
 - The quarantine NetworkPolicy remains scoped to `secured-apps`; the controller deliberately skips other namespaces.
 - The controller installs an unpinned kubectl package at container start and has no pinned custom image. This is not reproducible enough for a production control.
-- The Trivy script now writes JSON and gates HIGH/CRITICAL findings, but has not been run on an image.
+- The Trivy script now writes JSON and gates HIGH/CRITICAL findings, but has not been run on an image. `make all` does not invoke the separate supply-chain target.
 - `supply-chain/ci-pipeline.yaml` is outside GitHub's workflow directory. The added Actions workflow only validates shell, Python and YAML syntax; it does not build, scan, publish or sign an image.
 - Kyverno admission behavior, signature verification with a real image, NetworkPolicy enforcement, Prometheus targets and alerts remain untested.
 - The current Tetragon policy 01 records only a UID-zero `setuid` attempt. It does not detect every credential-changing path or prove successful privilege escalation.
