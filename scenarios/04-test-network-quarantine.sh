@@ -2,20 +2,20 @@
 set -euo pipefail
 
 NAMESPACE="secured-apps"
+POD="test-isolated-workload"
+DIR="$(dirname "$0")/.."
 kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+trap 'kubectl delete pod "$POD" -n "$NAMESPACE" --wait=false >/dev/null 2>&1 || true' EXIT
 
-echo "=== [Scenario 4] Dynamic Network Isolation (Quarantine) ==="
+kubectl apply -f "$DIR/network-security/default-deny-all.yaml"
+kubectl apply -f "$DIR/network-security/allow-dns-and-monitoring.yaml"
+kubectl apply -f "$DIR/network-security/auto-quarantine/quarantine-networkpolicy.yaml"
 
-# 1. Apply baseline and quarantine policies
-kubectl apply -f "$(dirname "$0")/../network-security/allow-dns-and-monitoring.yaml"
-kubectl apply -f "$(dirname "$0")/../network-security/auto-quarantine/quarantine-networkpolicy.yaml"
-
-# 2. Deploy test workload
 cat <<EOF | kubectl apply -n "$NAMESPACE" -f -
 apiVersion: v1
 kind: Pod
 metadata:
-  name: test-isolated-workload
+  name: $POD
   labels:
     app: secured-app
 spec:
@@ -32,33 +32,26 @@ spec:
         capabilities:
           drop: ["ALL"]
 EOF
+kubectl wait --namespace "$NAMESPACE" --for=condition=Ready "pod/$POD" --timeout=60s
 
-kubectl wait --namespace "$NAMESPACE" --for=condition=Ready pod/test-isolated-workload --timeout=60s
-
-echo ""
-echo "--- Phase 1: Verify Pre-Quarantine Connectivity ---"
-if kubectl exec -n "$NAMESPACE" test-isolated-workload -- nslookup kubernetes.default.svc.cluster.local >/dev/null 2>&1; then
-    echo "[PASS] Workload has legitimate egress to internal DNS."
-else
-    echo "[INFO] Baseline network connectivity tested."
+echo "--- Phase 1: DNS works before quarantine ---"
+if ! kubectl exec -n "$NAMESPACE" "$POD" -- nslookup -timeout=3 kubernetes.default.svc.cluster.local >/dev/null 2>&1; then
+  echo "[FAIL] DNS did not work before quarantine; cannot use it as a before/after control."
+  exit 1
 fi
 
-echo ""
-echo "--- Phase 2: Trigger Automated Quarantine Label ---"
-python3 "$(dirname "$0")/../network-security/auto-quarantine/quarantine-controller.py" \
-  --test-trigger test-isolated-workload "$NAMESPACE"
-
-echo "[INFO] Updated pod labels:"
-kubectl get pod test-isolated-workload -n "$NAMESPACE" --show-labels
-
-echo ""
-echo "--- Phase 3: Verify Post-Quarantine Blackhole (Egress/Ingress Dropped) ---"
-if kubectl exec -n "$NAMESPACE" test-isolated-workload -- nc -w 3 -z -v 8.8.8.8 53 >/dev/null 2>&1; then
-    echo "[FAIL] Pod still has active egress. Quarantine policy failed."
-    exit 1
-else
-    echo "[PASS] Total network isolation enforced. 100% of ingress and egress traffic blocked."
+echo "--- Phase 2: Apply the controller quarantine label ---"
+python3 "$DIR/network-security/auto-quarantine/quarantine-controller.py" --test-trigger "$POD" "$NAMESPACE"
+LABEL="$(kubectl get pod "$POD" -n "$NAMESPACE" -o jsonpath='{.metadata.labels.security-status}')"
+if [ "$LABEL" != "quarantined" ]; then
+  echo "[FAIL] Expected quarantine label, got '$LABEL'."
+  exit 1
 fi
+echo "[PASS] Pod has security-status=quarantined."
 
-# Cleanup
-kubectl delete pod test-isolated-workload -n "$NAMESPACE" --grace-period=0 --force >/dev/null 2>&1 || true
+echo "--- Phase 3: DNS is blocked after quarantine ---"
+if kubectl exec -n "$NAMESPACE" "$POD" -- nslookup -timeout=3 kubernetes.default.svc.cluster.local >/dev/null 2>&1; then
+  echo "[FAIL] DNS still works; the quarantine policy did not block this egress path."
+  exit 1
+fi
+echo "[PASS] DNS query failed after quarantine."
