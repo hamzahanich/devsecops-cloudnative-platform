@@ -19,7 +19,7 @@ tetragon:
 
   # Activation du mode BTF et des sondes kprobes/tracepoints
   btf: ""
-  
+
   # Configuration des ressources
   resources:
     limits:
