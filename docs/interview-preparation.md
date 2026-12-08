@@ -65,6 +65,17 @@ No. The label only makes selectors match. A NetworkPolicy must select the Pod, t
 **What can you say about the project today?**  
 I can point to the policies, scripts, and the defects corrected on the recovery branch. I only claim live behavior after I have the cluster output showing it.
 
+## CV-specific answers
+
+**Where is Suricata in this project?**  
+It is not present in this repository snapshot. The CV lists it in the project stack, so I should remove it from that project entry or point to a separate Suricata lab that I can demonstrate.
+
+**Is Wazuh integrated with the platform?**  
+No. I list Wazuh as lab/SC-200 preparation in my SIEM skills, not as part of this Kubernetes project. I would add it to the project only after deploying a manager/agent path and demonstrating an alert from the ingested events.
+
+**What does the CI workflow do?**  
+The GitHub Actions workflow checks shell, Python and YAML syntax. It does not build, scan, publish or sign a container image, so I should not describe Trivy, Syft and Cosign as running in CI yet.
+
 ## Study loop
 
 For each demo: understand the goal, build or apply the existing component, execute one controlled action, observe its output, then explain what the output proves and what it does not prove.
