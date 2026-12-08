@@ -3,10 +3,10 @@ kind: TracingPolicy
 metadata:
   name: detect-namespace-breakout
   annotations:
-    description: "Surveillance eBPF des tentatives de sortie de conteneur (setns, unshare, mount)"
+    description: "Observe namespace-changing and mount syscalls; setns attempts are terminated, mount attempts are recorded."
 spec:
   kprobes:
-    - call: "sys_enter_setns"
+    - call: "sys_setns"
       syscall: true
       args:
         - index: 0
@@ -17,13 +17,13 @@ spec:
         - matchActions:
             - action: Sigkill
             - action: Post
-    - call: "sys_enter_mount"
+    - call: "sys_mount"
       syscall: true
       args:
         - index: 0
-          type: "string" # source
+          type: "string"
         - index: 1
-          type: "string" # target
+          type: "string"
       selectors:
         - matchActions:
             - action: Post
