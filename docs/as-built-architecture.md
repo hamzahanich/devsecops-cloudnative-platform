@@ -33,7 +33,7 @@ The arrows after configuration are intended data flows. They have not been valid
 - Four Tetragon TracingPolicies observe sensitive-file access, UID-zero setuid attempts, selected executable paths, and setns/mount calls. In this branch, the policies use Post events; they do not claim kernel SIGKILL enforcement.
 - The quarantine controller reads Tetragon export logs, applies a label only in `secured-apps`, and has namespace-scoped Roles for reading Tetragon logs and patching Pods.
 - NetworkPolicies define a default deny, selected DNS/HTTP/monitoring exceptions, and quarantine selection in `secured-apps`. The normal allow policy excludes quarantined Pods.
-- A GitHub Actions workflow validates shell, Python and YAML syntax. Its first run failed on trailing whitespace in an existing values file; a follow-up is pending. It does not build, scan, publish or sign an image.
+- A GitHub Actions workflow validates shell, Python and YAML syntax. Its first run failed on trailing whitespace in an existing values file; after removing it, run 7 passed shell, Python and YAML syntax checks. It does not build, scan, publish or sign an image.
 
 ## Boundaries
 
