@@ -6,6 +6,7 @@ POD="attacker-pod"
 
 echo "=== [Scenario 1] Tetragon Runtime Event Test ==="
 kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+trap 'kubectl delete namespace "$NAMESPACE" --wait=false >/dev/null 2>&1 || true' EXIT
 
 kubectl run "$POD" \
   --namespace "$NAMESPACE" \
@@ -19,6 +20,8 @@ kubectl run "$POD" \
         "image": "alpine:3.19.1",
         "command": ["sleep", "3600"],
         "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 10001,
           "readOnlyRootFilesystem": true,
           "allowPrivilegeEscalation": false,
           "capabilities": {"drop": ["ALL"]}
@@ -49,4 +52,3 @@ else
 fi
 
 echo "[INFO] SIGKILL behavior for suspicious execs requires a separate image containing a matching executable; this scenario does not claim that test passed."
-kubectl delete namespace "$NAMESPACE" --wait=false >/dev/null
