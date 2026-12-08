@@ -3,10 +3,10 @@ kind: TracingPolicy
 metadata:
   name: detect-suspicious-binary-exec
   annotations:
-    description: "Interception eBPF des outils offensifs (nmap, netcat, socat, tcpdump) et reverse shells"
+    description: "Observe and terminate execve attempts whose executable path ends with a listed tool name."
 spec:
   kprobes:
-    - call: "sys_enter_execve"
+    - call: "sys_execve"
       syscall: true
       args:
         - index: 0
