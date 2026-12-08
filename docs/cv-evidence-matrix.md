@@ -1,18 +1,32 @@
 # CV evidence matrix
 
-The current CV was not present in the workspace during this audit. This matrix uses only the claims listed in the project mission; it is provisional and must be reconciled with the actual CV before making wording decisions.
+The current French and English PFE CV sources were inspected in the user's CV folder. This matrix follows their exact Kubernetes project claims and the related skills list.
 
-| Claim listed in the mission | Source evidence | Verified status | Action |
+| CV claim | Repository evidence | Verified status | CV action |
 |---|---|---|---|
-| Tetragon privilege-escalation detection | `ebpf-tetragon/policies/01-detect-privilege-escalation.yaml` observes `sys_setuid(0)` attempts with a Post action | Source inspected; no cluster event captured | Say “configured to observe setuid-to-UID-0 attempts” until runtime test evidence exists |
-| Suricata IDS traffic analysis | No Suricata file or configuration was found in the inspected repository search | Unsupported by this repository snapshot | Provide the CV and decide whether to implement a minimal demo or narrow the claim |
-| Kyverno root restriction | `kyverno/policies/01-disallow-root-user.yaml`; scenario in `scenarios/02-test-kyverno-prevention.sh` | Policy and assertion exist; no live admission result captured | Run scenario against installed Kyverno and retain the denial |
-| Blocking unsigned images | `kyverno/policies/06-verify-image-cosign.yaml`; `scenarios/03-test-supply-chain-verification.sh` | Policy and assertion exist; key and registry behavior not tested | Run signed and unsigned image checks against the configured key |
-| Trivy scanning | `supply-chain/scan-trivy.sh` | Script exists; its first scan command ignores failures; no report captured | Remove or explain the non-gating command, run scan, retain JSON report |
-| Syft SBOM generation | `supply-chain/generate-sbom.sh` | Script exists; no SBOM generated in this audit | Run against a built image and retain SPDX/CycloneDX outputs |
-| Cosign signing | `supply-chain/sign-image.sh`, `supply-chain/keys/cosign.pub` | Script and public key exist; private key and signature verification not available here | Run with the matching private key and verify the image |
-| CI/CD integration | `supply-chain/ci-pipeline.yaml` plus `.github/workflows/repository-validation.yml` | Static validation workflow added on this branch; run 7 passed shell, Python and YAML syntax checks after a trailing-whitespace fix; this does not build, scan or sign an image, and the image pipeline is not active | Avoid claiming automated supply-chain CI/CD until an image pipeline runs successfully |
+| Real-time privilege-escalation detection with Tetragon | `ebpf-tetragon/policies/01-detect-privilege-escalation.yaml` records a `sys_setuid(0)` attempt | Static workflow validates syntax; no Tetragon event captured on K3s. The policy covers this attempt path, not every privilege-change path or successful elevation. | Say “TracingPolicy configured to observe setuid-to-UID-0 attempts” until a live event is captured. |
+| Suricata IDS analysis of cluster traffic | No Suricata configuration, deployment, rule or test was found in the repository. | Unsupported by this project snapshot. | Remove Suricata from the project stack and project bullet. Keep it in general skills only if backed by a separate lab/demo. |
+| Kyverno blocks root containers | `kyverno/policies/01-disallow-root-user.yaml`; assertion in `scenarios/02-test-kyverno-prevention.sh` | Policy and fail-closed test source exist; no cluster admission output captured. | Describe as policy configuration until the denial is recorded. |
+| Kyverno blocks unsigned images | `kyverno/policies/06-verify-image-cosign.yaml`; assertion in `scenarios/03-test-supply-chain-verification.sh` | Static key is present and matches committed public key; real image admission not tested. A newly generated key can differ from the policy key. | Avoid “blocks” as a proven result until a real signed/unsigned pair is tested with the policy key. |
+| Trivy vulnerability scanning | `supply-chain/scan-trivy.sh` now writes JSON and returns nonzero for HIGH/CRITICAL findings | Workflow checks syntax only; no image scan/report was run. | Describe as a scanner script and threshold, not a completed scan result. |
+| Syft SBOM | `supply-chain/generate-sbom.sh` creates SPDX and CycloneDX outputs | No SBOM artifact generated in this audit. | Describe as configured/scripted until artifacts are produced and retained. |
+| Cosign image signing | `supply-chain/sign-image.sh` and `supply-chain/keys/cosign.pub` | No signature or attestation was created or verified in this audit. | Describe as signing/verification scripts, not a verified image. |
+| Trivy, Syft and Cosign “in CI” | `supply-chain/ci-pipeline.yaml` is outside the GitHub Actions workflow directory. `.github/workflows/repository-validation.yml` only checks shell/Python/YAML syntax. | Static validation passed in GitHub Actions; image build, scan, SBOM, push and signature are not run by CI. | Replace “dans la CI / in CI” with “scripts de scan, SBOM et signature; workflow GitHub Actions de validation statique.” |
+| Suricata in the general skills list | No evidence in this repository. | Outside this project. | Keep only if there is separate hands-on evidence; otherwise remove or qualify as lab familiarity. |
+| Wazuh in the SIEM/EDR skills list (“labs, SC-200 preparation”) | No Wazuh deployment, agent, rule, dashboard or test in this repository. | Wazuh is already qualified as lab/preparation experience in the CV, but is not integrated into this project. | Keep the lab qualifier if accurate. Do not add it to the project stack or claim project integration yet. |
 
-## Required next input
+## Suggested project wording
 
-Attach or paste the exact current CV. This matrix must be updated against its exact wording, including whether each statement is past-tense implementation, project work in progress, or planned work.
+**French**
+
+> Configuration de politiques Kyverno pour le durcissement des Pods et la vérification de signatures, ainsi que de TracingPolicies Tetragon pour observer des tentatives ciblées (UID 0, accès à des fichiers sensibles, exécution de binaires). Scripts Trivy (seuil HIGH/CRITICAL), Syft (SPDX/CycloneDX) et Cosign; workflow GitHub Actions de validation statique.
+
+This wording describes repository artifacts, not demonstrated runtime outcomes. After successful cluster tests, replace “configuration de” and “scripts” with outcome statements tied to captured evidence.
+
+**English**
+
+> Configured Kyverno policies for Pod hardening and signature verification, and Tetragon TracingPolicies to observe selected events (UID-0 attempts, sensitive-file access and selected executable paths). Added Trivy (HIGH/CRITICAL threshold), Syft (SPDX/CycloneDX) and Cosign scripts, plus a GitHub Actions static-validation workflow.
+
+## Wazuh decision
+
+Wazuh is already present in the CV's lab-level skills section. Adding it to this project would require a real deployment and a tested data path, such as forwarding selected Tetragon events to a Wazuh manager and demonstrating a correlated alert. That integration is outside the repairs verified here; keep it separate until demonstrated.
