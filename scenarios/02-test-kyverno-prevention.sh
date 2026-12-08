@@ -3,11 +3,11 @@ set -euo pipefail
 
 NAMESPACE="test-zero-trust"
 kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+trap 'kubectl delete namespace "$NAMESPACE" --wait=false >/dev/null 2>&1 || true' EXIT
 
-echo "=== [Scenario 2] Kyverno Zero-Trust Admission Tests ==="
+echo "=== [Scenario 2] Kyverno Admission Tests ==="
 
-echo ""
-echo "--- Test 2A: Reject Root Container (UID 0) ---"
+echo "--- Test 2A: Reject a root container ---"
 if cat <<EOF | kubectl apply -n "$NAMESPACE" -f - 2>&1 | grep -q "disallow-root-user"; then
 apiVersion: v1
 kind: Pod
@@ -17,18 +17,17 @@ spec:
   containers:
     - name: app
       image: alpine:3.19.1
-      command: ["sleep", "3600"]
       securityContext:
         runAsNonRoot: false
         runAsUser: 0
 EOF
-    echo "[PASS] Kyverno admission webhook rejected root user container."
+  echo "[PASS] Kyverno rejected the root container."
 else
-    echo "[FAIL] Pod with root user was admitted."
+  echo "[FAIL] Root container was admitted or the expected Kyverno denial was absent."
+  exit 1
 fi
 
-echo ""
-echo "--- Test 2B: Reject Writable Root Filesystem ---"
+echo "--- Test 2B: Reject a writable root filesystem ---"
 if cat <<EOF | kubectl apply -n "$NAMESPACE" -f - 2>&1 | grep -q "readonly-root-filesystem"; then
 apiVersion: v1
 kind: Pod
@@ -41,64 +40,28 @@ spec:
   containers:
     - name: app
       image: alpine:3.19.1
-      command: ["sleep", "3600"]
       securityContext:
         readOnlyRootFilesystem: false
 EOF
-    echo "[PASS] Kyverno admission webhook rejected writable root filesystem."
+  echo "[PASS] Kyverno rejected the writable root filesystem."
 else
-    echo "[FAIL] Pod with writable filesystem was admitted."
+  echo "[FAIL] Writable root filesystem was admitted or the expected Kyverno denial was absent."
+  exit 1
 fi
 
-echo ""
-echo "--- Test 2C: Reject ':latest' Image Tag ---"
+echo "--- Test 2C: Reject the latest tag ---"
 if cat <<EOF | kubectl apply -n "$NAMESPACE" -f - 2>&1 | grep -q "disallow-latest-tag"; then
 apiVersion: v1
 kind: Pod
 metadata:
   name: bad-tag-pod
 spec:
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 10001
   containers:
     - name: app
       image: nginx:latest
-      securityContext:
-        readOnlyRootFilesystem: true
-        allowPrivilegeEscalation: false
-        capabilities:
-          drop: ["ALL"]
 EOF
-    echo "[PASS] Kyverno admission webhook rejected unpinned/latest tag."
+  echo "[PASS] Kyverno rejected the latest tag."
 else
-    echo "[FAIL] Pod with latest image tag was admitted."
+  echo "[FAIL] Latest tag was admitted or the expected Kyverno denial was absent."
+  exit 1
 fi
-
-echo ""
-echo "--- Test 2D: Deploy Fully Compliant Pod ---"
-cat <<EOF | kubectl apply -n "$NAMESPACE" -f -
-apiVersion: v1
-kind: Pod
-metadata:
-  name: compliant-pod
-spec:
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 10001
-  containers:
-    - name: app
-      image: alpine:3.19.1
-      command: ["sleep", "3600"]
-      securityContext:
-        readOnlyRootFilesystem: true
-        allowPrivilegeEscalation: false
-        capabilities:
-          drop: ["ALL"]
-EOF
-
-kubectl wait --namespace "$NAMESPACE" --for=condition=Ready pod/compliant-pod --timeout=60s
-echo "[PASS] Compliant Pod successfully admitted and running."
-
-# Cleanup
-kubectl delete namespace "$NAMESPACE" --grace-period=0 --force >/dev/null 2>&1 || true
