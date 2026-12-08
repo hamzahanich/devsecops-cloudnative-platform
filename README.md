@@ -12,58 +12,29 @@
 
 ## 📌 Executive Summary
 
-Production-grade **Cloud-Native DevSecOps Platform** designed to enforce **Defense-in-Depth** and **Zero Trust** security across the entire container lifecycle:
+Learning prototype for cloud-native security. The repository contains configuration and demo scripts; live behavior is not claimed until each scenario has been run on a cluster.
 
-1. **Software Supply Chain Security (CI/CD)**: Vulnerability scanning (Trivy), SBOM generation (Syft, SPDX/CycloneDX), and cryptographic container signing & attestation (Cosign).
-2. **Admission Control & Zero Trust Policies (Kyverno)**: Declarative admission webhooks blocking non-compliant pods (`runAsNonRoot`, `readOnlyRootFilesystem`, dropped capabilities) and rejecting unsigned images.
-3. **Low-Level Runtime Security & Kernel Surveillance (Cilium Tetragon eBPF)**: Real-time kernel monitoring detecting privilege escalations (`commit_creds`), sensitive file access (`/etc/shadow`), and intercepting malicious tools with automated `SIGKILL`.
-4. **Dynamic Network Security & Automated Quarantine**: Zero-Trust network policies with an event-driven controller that isolates compromised pods into an instant 100% blackhole.
-5. **Unified Observability & Alerting (Prometheus & Grafana)**: Real-time telemetry, high-severity alerting rules, and an executive SOC dashboard.
+1. **Software supply chain**: scripts for Trivy scanning, Syft SBOM generation, and Cosign signing and verification. These scripts are not connected to an active image CI pipeline yet.
+2. **Admission policy configuration (Kyverno)**: policies are configured for non-root workloads, read-only filesystems, dropped capabilities, pinned tags and image signature verification. Admission behavior still needs cluster tests.
+3. **Runtime event configuration (Tetragon)**: tracing policies are configured to observe selected syscall and sensitive-file events. They do not currently claim SIGKILL enforcement.
+4. **Quarantine prototype**: a Python controller can label Pods in `secured-apps`; NetworkPolicies define the intended restrictions. Event-to-label behavior and network enforcement still need testing.
+5. **Monitoring configuration**: Prometheus rules and a Grafana dashboard are included, but target health and alert behavior are not verified.
 
 ---
 
 ## 🏛️ Architecture Overview
 
 ```text
-                                  ┌───────────────────────────────────────┐
-                                  │      CI / Supply Chain Pipeline       │
-                                  │  (Trivy Scan -> Syft SBOM -> Cosign)  │
-                                  └───────────────────┬───────────────────┘
-                                                      │ Signed Image & SBOM
-                                                      ▼
-                                  ┌───────────────────────────────────────┐
-                                  │    Kyverno Admission Controller       │
-                                  │    • Verify Cosign Signatures         │
-                                  │    • Zero Trust (Non-Root, RO fs)     │
-                                  └───────────────────┬───────────────────┘
-                                                      │ Admitted Pod
-                                                      ▼
-  ┌───────────────────────────────────────────────────────────────────────────────────┐
-  │ Kubernetes Cluster                                                                │
-  │                                                                                   │
-  │  ┌───────────────────────────┐             ┌──────────────────────────────────┐   │
-  │  │ Application Pod           │             │ DaemonSet Cilium Tetragon (eBPF) │   │
-  │  │ Namespace: secured-apps   │             │ Real-time Kernel Surveillance:   │   │
-  │  │ • UID > 1000 (Non-root)   │             │ • commit_creds (PrivEsc)         │   │
-  │  │ • ReadOnlyRootFilesystem  │             │ • sys_enter_execve (nmap, nc...) │   │
-  │  │ • Drop ALL capabilities   │             │ • security_file_open (/etc/shadow│   │
-  │  └─────────────┬─────────────┘             └─────────────────┬────────────────┘   │
-  │                │                                             │                    │
-  │                │                                             │ Threat Event       │
-  │                ▼                                             ▼ (SIGKILL + Event)  │
-  │  ┌───────────────────────────┐             ┌─────────────────┬────────────────┐   │
-  │  │ Dynamic Network Quarantine│ <────────── │ Quarantine Controller (Python)   │   │
-  │  │ (100% Ingress/Egress Drop)│  Label Pod  │ • Listens to Tetragon events     │   │
-  │  └───────────────────────────┘             │ • Applies 'quarantined' label    │   │
-  └───────────────────────────────────────────────────────────────────────────────────┘
-                               │                                 │
-                               ▼                                 ▼
-  ┌───────────────────────────────────────────────────────────────────────────────────┐
-  │ Observability & Alerting (Prometheus & Grafana)                                   │
-  │ • Scrapes Tetragon eBPF (:2112) and Kyverno metrics (:8000)                       │
-  │ • Critical alert rules (SIGKILL, admission violations, quarantined pods)          │
-  │ • Executive SOC Dashboard in Grafana                                              │
-  └───────────────────────────────────────────────────────────────────────────────────┘
+Image
+  -> Trivy scan / Syft SBOM / Cosign sign and verify scripts
+  -> Kubernetes API
+       -> Kyverno admission policies (configured, cluster behavior unverified)
+       -> secured-apps Pods
+            -> Tetragon tracing policies (configured observation)
+                 -> Python controller (intended event consumer)
+                      -> quarantine label in secured-apps
+                           -> NetworkPolicy restrictions (CNI behavior unverified)
+Prometheus and Grafana manifests provide a separate monitoring path.
 ```
 
 ---
@@ -78,10 +49,10 @@ Production-grade **Cloud-Native DevSecOps Platform** designed to enforce **Defen
 ├── ebpf-tetragon/                            # Runtime kernel surveillance via eBPF
 │   ├── values-tetragon.yaml                  # Helm values with Prometheus export enabled
 │   └── policies/                             # eBPF TracingPolicy CRDs
-│       ├── 01-detect-privilege-escalation.yaml  # Intercepts commit_creds & setuid
-│       ├── 02-sensitive-file-access.yaml        # Intercepts /etc/shadow, tokens
-│       ├── 03-suspicious-binary-exec.yaml       # Intercepts nmap, netcat with SIGKILL
-│       └── 04-namespace-breakout.yaml           # Intercepts setns & unshare
+│       ├── 01-detect-privilege-escalation.yaml  # Observes sys_setuid(0) attempts
+│       ├── 02-sensitive-file-access.yaml        # Observes configured sensitive paths
+│       ├── 03-suspicious-binary-exec.yaml       # Observes configured executable paths
+│       └── 04-namespace-breakout.yaml           # Observes setns and mount syscalls
 ├── kyverno/                                  # Zero-Trust Admission Controller
 │   ├── values-kyverno.yaml                   # Helm configuration for Kyverno
 │   └── policies/                             # Declarative ClusterPolicies (Enforce)
@@ -91,20 +62,20 @@ Production-grade **Cloud-Native DevSecOps Platform** designed to enforce **Defen
 │       ├── 04-disallow-privilege-escalation.yaml# Enforces allowPrivilegeEscalation: false
 │       ├── 05-block-latest-tag.yaml             # Rejects untagged & :latest images
 │       └── 06-verify-image-cosign.yaml          # Cryptographic signature verification
-├── supply-chain/                             # Software Supply Chain Security
+├── supply-chain/                             # Supply-chain scripts (not active CI)
 │   ├── Dockerfile.demo                       # Multi-stage distroless hardened container
 │   ├── generate-keys.sh                      # Cosign ECDSA keypair generation
 │   ├── scan-trivy.sh                         # Static vulnerability & IaC scanner
 │   ├── generate-sbom.sh                      # SPDX and CycloneDX SBOM generator (Syft)
 │   ├── sign-image.sh                         # Container image signing & SBOM attestation
-│   └── ci-pipeline.yaml                      # Unified GitHub Actions / GitLab CI pipeline
+│   └── ci-pipeline.yaml                      # Pipeline draft; not discovered by GitHub Actions here
 ├── network-security/                         # Network security & dynamic isolation
 │   ├── default-deny-all.yaml                 # Baseline Zero-Trust NetworkPolicy
 │   ├── allow-dns-and-monitoring.yaml         # Whitelisted DNS & scraping egress
 │   └── auto-quarantine/                      # Automated response controller
 │       ├── quarantine-controller.py          # Real-time event listener & auto-labeler
 │       ├── quarantine-deployment.yaml        # In-cluster deployment & RBAC
-│       └── quarantine-networkpolicy.yaml     # Total isolation policy (Blackhole)
+│       └── quarantine-networkpolicy.yaml     # Quarantine selector in secured-apps
 ├── monitoring/                               # Observability & Alerting
 │   ├── prometheus/
 │   │   ├── values-prometheus.yaml            # Prometheus stack configuration
@@ -112,7 +83,7 @@ Production-grade **Cloud-Native DevSecOps Platform** designed to enforce **Defen
 │   └── grafana/
 │       └── dashboards/
 │           └── devsecops-dashboard.json      # Executive SOC Grafana dashboard
-├── scenarios/                                # Offensive & defensive validation scenarios
+├── scenarios/                                # Controlled demo scenarios (cluster tests required)
 │   ├── 01-test-tetragon-detection.sh         # Test eBPF kernel intercept & SIGKILL
 │   ├── 02-test-kyverno-prevention.sh         # Test admission policy rejection
 │   ├── 03-test-supply-chain-verification.sh  # Test Cosign unsigned image rejection
@@ -152,7 +123,7 @@ make test
 
 Individual test executions:
 ```bash
-# Scenario 1: eBPF Runtime Interception (Tetragon enforces SIGKILL on offensive tools)
+# Scenario 1: observe a Tetragon event (SIGKILL is not tested)
 ./scenarios/01-test-tetragon-detection.sh
 
 # Scenario 2: Zero-Trust Admission Rejection (Kyverno blocks root user and writable fs)
@@ -161,7 +132,7 @@ Individual test executions:
 # Scenario 3: Supply Chain Validation (Kyverno rejects unsigned container image)
 ./scenarios/03-test-supply-chain-verification.sh
 
-# Scenario 4: Automated Network Quarantine (Dynamic isolation of compromised pod)
+# Scenario 4: manually label a pod and check DNS before and after
 ./scenarios/04-test-network-quarantine.sh
 ```
 
@@ -173,18 +144,17 @@ kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80
 
 ---
 
-## 🛡️ Active Security Policy Matrix
+## 🛡️ Configured policies (runtime behavior unverified)
 
-| Layer | Policy / Rule | Technical Mechanism | Response Action | Mode |
-| :--- | :--- | :--- | :--- | :---: |
-| **eBPF Tetragon** | `detect-privilege-escalation` | Kprobe `commit_creds` & `sys_setuid` | **Instant SIGKILL** | `Enforce` |
-| **eBPF Tetragon** | `detect-suspicious-binary-exec` | Syscall `sys_enter_execve` (nmap, nc) | **Instant SIGKILL** | `Enforce` |
-| **eBPF Tetragon** | `detect-sensitive-file-access` | LSM Hook `security_file_open` (/etc/shadow) | **Audit & Alerting** | `Enforce` |
-| **Kyverno** | `disallow-root-user` | Admission Webhook (`runAsNonRoot: true`) | **Admission Blocked** | `Enforce` |
-| **Kyverno** | `readonly-root-filesystem` | Admission Webhook (`readOnlyRootFilesystem`) | **Admission Blocked** | `Enforce` |
-| **Kyverno** | `verify-image-signature` | Cryptographic Cosign Verification (ECDSA) | **Admission Blocked** | `Enforce` |
-| **NetworkPolicy** | `dynamic-quarantine-isolate` | Label Selector `security-status=quarantined` | **100% Ingress/Egress Drop** | `Active` |
-| **Supply Chain** | `trivy-scan-gate` | CI/CD Gate on HIGH/CRITICAL CVEs | **Fail CI Pipeline** | `Active` |
+| Layer | Policy / Rule | Source behavior | Status |
+| :--- | :--- | :--- | :---: |
+| **Tetragon** | UID-zero setuid attempt | Emits a Post event for `sys_setuid(0)` | Needs runtime test |
+| **Tetragon** | Sensitive file access | Emits configured file-open events | Needs runtime test |
+| **Tetragon** | Selected executable paths | Emits Post events; no kill action | Needs runtime test |
+| **Kyverno** | Pod hardening and signature checks | Enforce policies are present | Needs admission tests |
+| **NetworkPolicy** | Quarantined Pod selector | Rules exist in `secured-apps`; normal allow selector excludes that label | Needs connectivity test |
+| **Supply chain** | Trivy, Syft, Cosign | Local scripts exist; Trivy scan command currently ignores one scan exit code | Needs execution |
+| **GitHub Actions** | Repository validation | Shell, Python and YAML syntax checks | Workflow run failed on existing YAML trailing whitespace; rerun pending |
 
 ---
 
