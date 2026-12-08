@@ -27,6 +27,8 @@ spec:
       image: alpine:3.19.1
       command: ["sleep", "3600"]
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
         readOnlyRootFilesystem: true
         allowPrivilegeEscalation: false
         capabilities:
