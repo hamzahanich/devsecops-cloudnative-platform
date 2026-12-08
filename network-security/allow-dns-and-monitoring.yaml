@@ -1,6 +1,4 @@
-# ==============================================================================
-# Autorisation des flux légitimes minimaux : DNS, Prometheus et Ingress HTTP
-# ==============================================================================
+# Autorisation des flux légitimes minimaux pour les pods applicatifs non quarantined.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,11 +8,15 @@ spec:
   podSelector:
     matchLabels:
       app: secured-app
+    matchExpressions:
+      - key: security-status
+        operator: NotIn
+        values:
+          - quarantined
   policyTypes:
     - Ingress
     - Egress
   ingress:
-    # Autorise les connexions HTTP entrantes sur le port applicatif 8080
     - from:
         - namespaceSelector:
             matchLabels:
@@ -25,7 +27,6 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-    # Autorise le scraping des métriques par Prometheus
     - from:
         - namespaceSelector:
             matchLabels:
@@ -34,7 +35,6 @@ spec:
         - protocol: TCP
           port: 8080
   egress:
-    # Résolution DNS vers CoreDNS / Kube-DNS
     - to:
         - namespaceSelector: {}
           podSelector:
