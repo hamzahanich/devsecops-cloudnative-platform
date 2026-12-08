@@ -3,7 +3,7 @@ kind: TracingPolicy
 metadata:
   name: detect-suspicious-binary-exec
   annotations:
-    description: "Observe and terminate execve attempts whose executable path ends with a listed tool name."
+    description: "Observe execve attempts whose executable path ends with a listed tool name. Enforcement is not enabled."
 spec:
   kprobes:
     - call: "sys_execve"
@@ -24,5 +24,4 @@ spec:
                 - "/wireshark"
                 - "/tshark"
           matchActions:
-            - action: Sigkill
             - action: Post
