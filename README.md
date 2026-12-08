@@ -42,6 +42,7 @@ Prometheus and Grafana manifests provide a separate monitoring path.
 ## 📁 Repository Structure
 
 ```text
+├── .github/workflows/repository-validation.yml # Shell, Python and YAML syntax checks
 ├── Makefile                                  # Standard automation targets (build, deploy, test)
 ├── cluster/                                  # Cluster bootstrap & hardened k3s config
 │   ├── install-k3s.sh                        # Hardened k3s installer with eBPF mount checks
@@ -89,7 +90,12 @@ Prometheus and Grafana manifests provide a separate monitoring path.
 │   ├── 03-test-supply-chain-verification.sh  # Test Cosign unsigned image rejection
 │   └── 04-test-network-quarantine.sh         # Manual label and DNS before/after check
 ├── docs/                                     # Technical documentation
-│   └── architecture-technique.md             # In-depth architectural specification
+│   ├── architecture-technique.md             # In-depth architectural specification
+│   ├── as-built-architecture.md              # Current source-backed design
+│   ├── cv-evidence-matrix.md                 # CV claim-to-source mapping
+│   ├── demo-runbook.md                       # Demo commands and evidence gates
+│   ├── interview-preparation.md              # Explanations and likely questions
+│   └── known-limitations.md                  # Unverified behavior and gaps
 └── scripts/
     ├── bootstrap.sh                          # Automated one-click deployment
     └── status.sh                             # Full-stack diagnostic and audit script
