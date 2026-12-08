@@ -3,7 +3,7 @@ kind: TracingPolicy
 metadata:
   name: detect-namespace-breakout
   annotations:
-    description: "Observe namespace-changing and mount syscalls; setns attempts are terminated, mount attempts are recorded."
+    description: "Observe setns and mount syscalls. No process-kill action is enabled."
 spec:
   kprobes:
     - call: "sys_setns"
@@ -15,7 +15,6 @@ spec:
           type: "int"
       selectors:
         - matchActions:
-            - action: Sigkill
             - action: Post
     - call: "sys_mount"
       syscall: true
