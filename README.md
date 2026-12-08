@@ -156,7 +156,7 @@ kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80
 | **Kyverno** | Pod hardening and signature checks | Enforce policies are present | Needs admission tests |
 | **NetworkPolicy** | Quarantined Pod selector | Rules exist in `secured-apps`; normal allow selector excludes that label | Needs connectivity test |
 | **Supply chain** | Trivy, Syft, Cosign | Local scripts exist; Trivy scan command currently ignores one scan exit code | Needs execution |
-| **GitHub Actions** | Repository validation | Shell, Python and YAML syntax checks | Workflow run 22 passed shell, Python and YAML syntax checks after whitespace and source fixes |
+| **GitHub Actions** | Repository validation | Shell, Python and YAML syntax checks | Workflow run 22 passed shell, Python and YAML syntax checks at earlier commit `a0b8fceb`; final scenario-script edits need a rerun |
 
 ---
 
