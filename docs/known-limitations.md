@@ -4,7 +4,7 @@
 
 The current `kubectl` context was queried with `kubectl get nodes -o wide`; the configured localhost API endpoint refused the connection. A live cluster is not available in this environment.
 
-The French and English PFE CV sources were inspected along with the repository at baseline commit `34e32d5` and recovery branch `recovery/48-hour-devsecops`. GitHub Actions run 7 passed shell syntax, controller Python syntax and YAML lint after a trailing-whitespace fix. This does not test Kubernetes runtime behavior or build/scan/sign an image. No live policy, signature, Tetragon event, controller response, network isolation or Prometheus alert is marked verified.
+The French and English PFE CV sources were inspected along with the repository at baseline commit `34e32d5` and recovery branch `recovery/48-hour-devsecops`. GitHub Actions run 22 passed shell syntax, controller Python syntax and YAML lint on earlier commit `a0b8fceb`, after a trailing-whitespace fix. The final scenario-script edits postdate that run. The current `kubectl` context points to a local API endpoint that refused the connection. No Kubernetes runtime behavior or image build/scan/sign was verified. No live policy, signature, Tetragon event, controller response, network isolation or Prometheus alert is marked verified.
 
 ## Findings corrected on this branch
 
