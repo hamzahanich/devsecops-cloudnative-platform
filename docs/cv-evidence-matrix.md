@@ -11,7 +11,7 @@ The current CV was not present in the workspace during this audit. This matrix u
 | Trivy scanning | `supply-chain/scan-trivy.sh` | Script exists; its first scan command ignores failures; no report captured | Remove or explain the non-gating command, run scan, retain JSON report |
 | Syft SBOM generation | `supply-chain/generate-sbom.sh` | Script exists; no SBOM generated in this audit | Run against a built image and retain SPDX/CycloneDX outputs |
 | Cosign signing | `supply-chain/sign-image.sh`, `supply-chain/keys/cosign.pub` | Script and public key exist; private key and signature verification not available here | Run with the matching private key and verify the image |
-| CI/CD integration | `supply-chain/ci-pipeline.yaml` plus `.github/workflows/repository-validation.yml` | Static validation workflow added on this branch; first workflow run failed on existing YAML trailing whitespace; follow-up run pending; image build/scan/sign pipeline is not active | Avoid claiming automated supply-chain CI/CD until an image pipeline runs successfully |
+| CI/CD integration | `supply-chain/ci-pipeline.yaml` plus `.github/workflows/repository-validation.yml` | Static validation workflow added on this branch; run 7 passed shell, Python and YAML syntax checks after a trailing-whitespace fix; this does not build, scan or sign an image, and the image pipeline is not active | Avoid claiming automated supply-chain CI/CD until an image pipeline runs successfully |
 
 ## Required next input
 
