@@ -84,10 +84,10 @@ Prometheus and Grafana manifests provide a separate monitoring path.
 │       └── dashboards/
 │           └── devsecops-dashboard.json      # Executive SOC Grafana dashboard
 ├── scenarios/                                # Controlled demo scenarios (cluster tests required)
-│   ├── 01-test-tetragon-detection.sh         # Test eBPF kernel intercept & SIGKILL
+│   ├── 01-test-tetragon-detection.sh         # Assert a Tetragon sensitive-file event
 │   ├── 02-test-kyverno-prevention.sh         # Test admission policy rejection
 │   ├── 03-test-supply-chain-verification.sh  # Test Cosign unsigned image rejection
-│   └── 04-test-network-quarantine.sh         # Test dynamic network isolation
+│   └── 04-test-network-quarantine.sh         # Manual label and DNS before/after check
 ├── docs/                                     # Technical documentation
 │   └── architecture-technique.md             # In-depth architectural specification
 └── scripts/
