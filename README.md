@@ -73,7 +73,7 @@ Prometheus and Grafana manifests provide a separate monitoring path.
 │   ├── default-deny-all.yaml                 # Baseline Zero-Trust NetworkPolicy
 │   ├── allow-dns-and-monitoring.yaml         # Whitelisted DNS & scraping egress
 │   └── auto-quarantine/                      # Automated response controller
-│       ├── quarantine-controller.py          # Real-time event listener & auto-labeler
+│       ├── quarantine-controller.py          # Intended event listener and labeler
 │       ├── quarantine-deployment.yaml        # In-cluster deployment & RBAC
 │       └── quarantine-networkpolicy.yaml     # Quarantine selector in secured-apps
 ├── monitoring/                               # Observability & Alerting
@@ -110,6 +110,8 @@ git clone https://github.com/hamzahanich/devsecops-cloudnative-platform.git
 cd devsecops-cloudnative-platform
 make all
 ```
+
+`make all` does not run the separate `supply-chain` target. Run the image build, scan, SBOM and signing steps independently.
 
 ### 3. Check Platform Health
 ```bash
@@ -154,7 +156,7 @@ kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80
 | **Kyverno** | Pod hardening and signature checks | Enforce policies are present | Needs admission tests |
 | **NetworkPolicy** | Quarantined Pod selector | Rules exist in `secured-apps`; normal allow selector excludes that label | Needs connectivity test |
 | **Supply chain** | Trivy, Syft, Cosign | Local scripts exist; Trivy scan command currently ignores one scan exit code | Needs execution |
-| **GitHub Actions** | Repository validation | Shell, Python and YAML syntax checks | Workflow run 7 passed shell, Python and YAML syntax checks after a whitespace fix |
+| **GitHub Actions** | Repository validation | Shell, Python and YAML syntax checks | Workflow run 22 passed shell, Python and YAML syntax checks after whitespace and source fixes |
 
 ---
 
