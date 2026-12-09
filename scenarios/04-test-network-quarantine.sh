@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-NAMESPACE="secured-apps"
+NAMESPACE="test-network-quarantine"
 POD="test-isolated-workload"
 DIR="$(dirname "$0")/.."
 kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
-trap 'kubectl delete pod "$POD" -n "$NAMESPACE" --wait=false >/dev/null 2>&1 || true' EXIT
+trap 'kubectl delete namespace "$NAMESPACE" --wait=false >/dev/null 2>&1 || true' EXIT
 
-kubectl apply -f "$DIR/network-security/default-deny-all.yaml"
-kubectl apply -f "$DIR/network-security/allow-dns-and-monitoring.yaml"
-kubectl apply -f "$DIR/network-security/auto-quarantine/quarantine-networkpolicy.yaml"
+for policy in \
+  network-security/default-deny-all.yaml \
+  network-security/allow-dns-and-monitoring.yaml \
+  network-security/auto-quarantine/quarantine-networkpolicy.yaml; do
+  sed "s/namespace: secured-apps/namespace: $NAMESPACE/" "$DIR/$policy" | kubectl apply -f -
+done
 
 cat <<EOF | kubectl apply -n "$NAMESPACE" -f -
 apiVersion: v1
@@ -34,7 +37,7 @@ spec:
         capabilities:
           drop: ["ALL"]
 EOF
-kubectl wait --namespace "$NAMESPACE" --for=condition=Ready "pod/$POD" --timeout=60s
+kubectl wait --namespace "$NAMESPACE" --for=condition=Ready "pod/$POD" --timeout=120s
 
 echo "--- Phase 1: DNS works before quarantine ---"
 if ! kubectl exec -n "$NAMESPACE" "$POD" -- nslookup -timeout=3 kubernetes.default.svc.cluster.local >/dev/null 2>&1; then
