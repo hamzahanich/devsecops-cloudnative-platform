@@ -3,6 +3,7 @@ set -euo pipefail
 
 NAMESPACE="test-runtime-security"
 POD="attacker-pod"
+SENSITIVE_TOKEN="/var/run/secrets/kubernetes.io/serviceaccount/token"
 
 echo "=== [Scenario 1] Tetragon Runtime Event Test ==="
 kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
@@ -31,22 +32,25 @@ kubectl run "$POD" \
   }'
 kubectl wait --namespace "$NAMESPACE" --for=condition=Ready "pod/$POD" --timeout=120s
 
-echo "--- Test 1A: Observe a denied sensitive-file access attempt ---"
+echo "--- Test 1A: Observe access to the temporary Pod's service-account token ---"
 START_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-kubectl exec -n "$NAMESPACE" "$POD" -- cat /etc/shadow >/dev/null 2>&1 || true
+# The non-root test container cannot open /etc/shadow; the kernel rejects it before
+# security_file_open. Read the temporary Pod's projected token to exercise the
+# already-configured sensitive-path policy without printing the token.
+kubectl exec -n "$NAMESPACE" "$POD" -- cat "$SENSITIVE_TOKEN" >/dev/null 2>&1 || true
 FOUND_EVENT=false
 for _ in $(seq 1 15); do
   EVENT_LOGS="$(kubectl logs -n kube-system -l app.kubernetes.io/name=tetragon -c export-stdout --timestamps --since-time="$START_TIME" 2>&1 || true)"
-  if [[ "$EVENT_LOGS" == *"$POD"* && "$EVENT_LOGS" == *"/etc/shadow"* ]]; then
+  if [[ "$EVENT_LOGS" == *"$POD"* && "$EVENT_LOGS" == *"$SENSITIVE_TOKEN"* ]]; then
     FOUND_EVENT=true
     break
   fi
   sleep 2
 done
 if [ "$FOUND_EVENT" = true ]; then
-  echo "[PASS] Recent Tetragon output contains both the test Pod and sensitive path."
+  echo "[PASS] Recent Tetragon output contains the test Pod and sensitive token path."
 else
-  echo "[FAIL] No matching /etc/shadow event for $POD appeared within 30 seconds."
+  echo "[FAIL] No matching sensitive token event for $POD appeared within 30 seconds."
   printf '%s\n' "$EVENT_LOGS"
   exit 1
 fi
