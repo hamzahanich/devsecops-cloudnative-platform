@@ -6,7 +6,7 @@ kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -
 trap 'kubectl delete pod unsigned-image-pod -n "$NAMESPACE" --wait=false >/dev/null 2>&1 || true' EXIT
 
 echo "=== [Scenario 3] Unsigned Image Admission Test ==="
-if cat <<EOF | kubectl apply -n "$NAMESPACE" -f - 2>&1 | grep -q -E "verify-image-signature|validation error"; then
+manifest="$(cat <<'EOF'
 apiVersion: v1
 kind: Pod
 metadata:
@@ -24,8 +24,15 @@ spec:
         capabilities:
           drop: ["ALL"]
 EOF
+)"
+
+if output="$(printf '%s\n' "$manifest" | kubectl apply --dry-run=server -n "$NAMESPACE" -f - 2>&1)"; then
+  echo "[FAIL] Unsigned image was admitted."
+  exit 1
+elif grep -Eq "verify-image-signature|validation error" <<<"$output"; then
   echo "[PASS] Admission returned a signature-related denial."
 else
-  echo "[FAIL] Unsigned image was admitted or no signature-related denial was returned."
+  echo "[FAIL] The request failed without the expected signature-related denial."
+  printf '%s\n' "$output"
   exit 1
 fi
