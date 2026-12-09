@@ -1,5 +1,5 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: drop-all-capabilities
   annotations:
@@ -7,31 +7,32 @@ metadata:
     policies.kyverno.io/category: "Pod Security Standards (Restricted)"
     policies.kyverno.io/severity: "high"
     policies.kyverno.io/description: >-
-      Toutes les capacités Linux superflues (CAP_SYS_ADMIN, CAP_NET_ADMIN, etc.)
-      doivent être explicitement révoquées pour respecter le principe du moindre privilège.
+      Tous les conteneurs doivent explicitement révoquer toutes les capacités Linux
+      superflues pour respecter le principe du moindre privilège.
 spec:
-  validationFailureAction: Enforce
-  background: true
-  rules:
-    - name: drop-all-capabilities
-      match:
-        any:
-        - resources:
-            kinds:
-              - Pod
-      exclude:
-        any:
-        - resources:
-            namespaces:
-              - kube-system
-              - kyverno
-              - monitoring
-      validate:
-        message: "Tous les conteneurs doivent révoquer l'ensemble des capacités Linux ('securityContext.capabilities.drop: [ALL]')."
-        pattern:
-          spec:
-            containers:
-              - securityContext:
-                  capabilities:
-                    drop:
-                      - ALL
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: ["kube-system", "kyverno", "monitoring"]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - message: "Tous les conteneurs doivent définir securityContext.capabilities.drop contenant ALL."
+      expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?capabilities.?drop.orValue([]).exists(cap, cap == 'ALL'))
