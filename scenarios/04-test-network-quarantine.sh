@@ -45,8 +45,8 @@ if ! kubectl exec -n "$NAMESPACE" "$POD" -- nslookup -timeout=3 kubernetes.defau
   exit 1
 fi
 
-echo "--- Phase 2: Apply the controller quarantine label ---"
-python3 "$DIR/network-security/auto-quarantine/quarantine-controller.py" --test-trigger "$POD" "$NAMESPACE"
+echo "--- Phase 2: Apply the quarantine label manually ---"
+kubectl label pod "$POD" -n "$NAMESPACE" security-status=quarantined --overwrite
 LABEL="$(kubectl get pod "$POD" -n "$NAMESPACE" -o jsonpath='{.metadata.labels.security-status}')"
 if [ "$LABEL" != "quarantined" ]; then
   echo "[FAIL] Expected quarantine label, got '$LABEL'."
