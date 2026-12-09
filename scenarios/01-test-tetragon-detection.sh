@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-NAMESPACE="kube-system"
+NAMESPACE="monitoring"
 POD="tetragon-policy-test"
 POLICY="detect-sensitive-file-access"
 
@@ -11,7 +11,8 @@ cleanup() {
 trap cleanup EXIT
 
 echo "=== [Scenario 1] Tetragon Runtime Event Test ==="
-# kube-system is exempt from the project's Kyverno root-user validation policy.
+# monitoring is exempt from the project's Kyverno root-user validation policy,
+# and Tetragon's default JSON denylist does not suppress this namespace.
 # This short-lived, unprivileged-root test Pod has no host mounts; it only opens
 # its own /etc/shadow so the security_file_open policy can observe the hook.
 kubectl run "$POD" \
