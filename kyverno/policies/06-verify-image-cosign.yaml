@@ -1,5 +1,5 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: verify-image-signature
   annotations:
@@ -7,35 +7,40 @@ metadata:
     policies.kyverno.io/category: "Software Supply Chain Security"
     policies.kyverno.io/severity: "critical"
     policies.kyverno.io/description: >-
-      Exige que toutes les images déployées dans les espaces de production
-      soient cryptographiquement signées par la clé publique de l'organisation via Cosign.
+      Exige que les images des namespaces sécurisés soient signées par la clé publique
+      de l'organisation via Cosign.
 spec:
-  validationFailureAction: Enforce
-  webhookTimeoutSeconds: 30
-  rules:
-    - name: verify-cosign-signature
-      match:
-        any:
-        - resources:
-            namespaces:
-              - secured-apps
-              - production
-            kinds:
-              - Pod
-      verifyImages:
-        - imageReferences:
-            - "ghcr.io/*"
-            - "docker.io/*"
-            - "localhost:5000/*"
-            - "registry.local:5000/*"
-            - "devsecops-demo/*"
-          attestors:
-            - entries:
-                - keys:
-                    # Remplacer par la clé publique générée par `supply-chain/generate-keys.sh`
-                    # ou injecter via une référence vers un secret K8s
-                    publicKeys: |-
-                      -----BEGIN PUBLIC KEY-----
-                      MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE6MMUD5I6KSpyagSH4QpJLBS9/0l3
-                      6dTHlQzPh3qXwiKgrVc+bBlLbFsESjAsvZxp30baRe7PbSjQ0Y9lkrbaYw==
-                      -----END PUBLIC KEY-----
+  validationActions: [Deny]
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["secured-apps", "production"]
+  matchImageReferences:
+    - glob: "ghcr.io/*"
+    - glob: "docker.io/*"
+    - glob: "localhost:5000/*"
+    - glob: "registry.local:5000/*"
+    - glob: "devsecops-demo/*"
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: |-
+            -----BEGIN PUBLIC KEY-----
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE6MMUD5I6KSpyagSH4QpJLBS9/0l3
+            6dTHlQzPh3qXwiKgrVc+bBlLbFsESjAsvZxp30baRe7PbSjQ0Y9lkrbaYw==
+            -----END PUBLIC KEY-----
+  validations:
+    - expression: >-
+        images.containers.map(image,
+          verifyImageSignatures(image, [attestors.cosign])).all(verified, verified > 0)
+      message: "Every image in secured-apps and production must have a valid Cosign signature."
