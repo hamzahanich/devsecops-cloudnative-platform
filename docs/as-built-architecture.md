@@ -19,7 +19,7 @@ Image source
                       -> Python quarantine controller
                            -> security-status=quarantined Pod label
                                 -> NetworkPolicy selection
-Monitoring manifests and Prometheus rules are a separate observability path.
+Prometheus/Grafana provide metrics. The Wazuh OVA is a separate SIEM: the Kali Wazuh agent is configured to collect Tetragon JSON export-stdout logs and filtered k3s.service journald messages; Wazuh manager rules create alerts for configured Tetragon policy names. This path is configured in the repository but remains subject to live validation.
 ```
 
 The arrows after configuration are intended data flows. They have not been validated end to end in a live cluster.
