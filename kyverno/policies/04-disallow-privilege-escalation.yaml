@@ -1,5 +1,5 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: disallow-privilege-escalation
   annotations:
@@ -8,28 +8,31 @@ metadata:
     policies.kyverno.io/severity: "critical"
     policies.kyverno.io/description: >-
       Empêche un processus enfant d'obtenir plus de privilèges que son processus parent
-      (activation du flag no_new_privs).
+      en interdisant allowPrivilegeEscalation.
 spec:
-  validationFailureAction: Enforce
-  background: true
-  rules:
-    - name: disallow-privilege-escalation
-      match:
-        any:
-        - resources:
-            kinds:
-              - Pod
-      exclude:
-        any:
-        - resources:
-            namespaces:
-              - kube-system
-              - kyverno
-              - monitoring
-      validate:
-        message: "L'élévation de privilèges est interdite ('securityContext.allowPrivilegeEscalation: false')."
-        pattern:
-          spec:
-            containers:
-              - securityContext:
-                  allowPrivilegeEscalation: false
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: ["kube-system", "kyverno", "monitoring"]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - message: "L'élévation de privilèges est interdite. Définissez allowPrivilegeEscalation: false."
+      expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)
