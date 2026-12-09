@@ -11,6 +11,11 @@ tetragon:
       labels:
         release: prometheus
 
+  # JSON export for the SIEM: only policy-driven kprobe events are forwarded.
+  # This reduces exporter volume; the Tetra gRPC event stream is unchanged.
+  exportAllowList: |-
+    {"event_set":["PROCESS_KPROBE"]}
+
   # Journalisation structurée en JSON pour ingestion facile SIEM / controller
   export:
     mode: "stdout"
