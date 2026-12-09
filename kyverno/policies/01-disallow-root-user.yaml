@@ -1,5 +1,5 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: disallow-root-user
   annotations:
@@ -7,32 +7,33 @@ metadata:
     policies.kyverno.io/category: "Pod Security Standards (Restricted)"
     policies.kyverno.io/severity: "high"
     policies.kyverno.io/description: >-
-      Les conteneurs s'exécutant en root augmentent considérablement la surface d'attaque.
-      Cette politique impose runAsNonRoot: true et interdit runAsUser: 0.
+      Les conteneurs doivent s'exécuter avec runAsNonRoot: true et ne pas utiliser
+      runAsUser: 0, directement ou via le securityContext du Pod.
 spec:
-  validationFailureAction: Enforce
-  background: true
-  rules:
-    - name: require-run-as-non-root
-      match:
-        any:
-        - resources:
-            kinds:
-              - Pod
-      exclude:
-        any:
-        - resources:
-            namespaces:
-              - kube-system
-              - kyverno
-              - monitoring
-      validate:
-        message: "L'exécution sous le compte root (UID 0) est formellement interdite. Vous devez définir 'securityContext.runAsNonRoot: true'."
-        pattern:
-          spec:
-            =(securityContext):
-              =(runAsNonRoot): true
-            containers:
-              - =(securityContext):
-                  =(runAsNonRoot): true
-                  =(runAsUser): ">0"
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: ["kube-system", "kyverno", "monitoring"]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - message: "Les conteneurs doivent s'exécuter en non-root. Définissez runAsNonRoot: true et un UID supérieur à 0."
+      expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?runAsNonRoot.orValue(object.spec.?securityContext.?runAsNonRoot.orValue(false)) == true &&
+          c.?securityContext.?runAsUser.orValue(object.spec.?securityContext.?runAsUser.orValue(1)) > 0)
