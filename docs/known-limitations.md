@@ -20,7 +20,7 @@ The French and English PFE CV sources were inspected along with the repository a
 ## Remaining limitations
 
 - Suricata is named in the CV project claim, but no Suricata configuration or test exists in this repository snapshot.
-- Wazuh appears in the CV under lab/SC-200 preparation, but it is not integrated into this project. Do not present it as a project component yet.
+- The Wazuh OVA and Kali agent are live in the lab. This branch now includes Wazuh agent collection for Tetragon export-stdout and k3s.service journald logs, plus policy-specific alert rules. The end-to-end Tetragon-to-Wazuh alert still needs the post-configuration scenario run and dashboard verification.
 - Tetragon policies and controller event parsing have not been loaded or exercised on a live K3s kernel.
 - The quarantine NetworkPolicy remains scoped to `secured-apps`; the controller deliberately skips other namespaces.
 - The controller installs an unpinned kubectl package at container start and has no pinned custom image. This is not reproducible enough for a production control.
