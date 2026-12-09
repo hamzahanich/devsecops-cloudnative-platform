@@ -152,6 +152,10 @@ kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80
 
 ---
 
+## Wazuh SIEM integration
+
+The lab can connect an external Wazuh OVA to the Kali K3s node. The Wazuh agent collects Tetragon `export-stdout` container logs and `k3s.service` journald messages. Manager-side rules create alerts for the repository's four Tetragon policy names. This integration must be applied and verified with the [Wazuh runbook](wazuh/README.md) before claiming end-to-end event ingestion.
+
 ## 🛡️ Configured policies (runtime behavior unverified)
 
 | Layer | Policy / Rule | Source behavior | Status |
