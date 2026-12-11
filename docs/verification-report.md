@@ -1,17 +1,20 @@
 # Verification report
 
-Status is for this branch after edits. Static code was inspected, but no connected K3s cluster or Docker daemon is available in this authoring environment. Runtime status is therefore NOT VERIFIED unless the user reruns the named script on the target cluster.
+This report separates CI checks from live-cluster behavior. The authoring environment has no access to the user's K3s cluster, so current-head runtime scenarios remain NOT VERIFIED until run there.
 
-| Component | Implemented | Static validation | Runtime verified | Limitations |
-|---|---|---|---|---|
-| Kyverno | Yes: hardening and keyless signature policies cover Pods and Deployment templates | Policy YAML and CEL need CI/Kyverno CLI validation | NOT VERIFIED on this branch | Signed-image positive path requires published GHCR image and live admission |
-| Tetragon | Yes: four observational TracingPolicies retained | YAML/source review only | Prior main-branch sensitive-file scenario passed in user output; current branch NOT VERIFIED | Kernel, hook and exporter behavior vary by node |
-| Suricata | Yes: pinned 8.0.8 IDS DaemonSet, cni0 AF_PACKET, EVE JSON and SID 1000001 rule | validate-config.sh is added; must run with Docker | NOT VERIFIED: no K3s cluster/Docker daemon here | Scope is same-node Pod traffic on cni0; not all cluster traffic |
-| Trivy | Yes: local script and CI image scan | Shell/workflow source review only | NOT VERIFIED here | HIGH/CRITICAL findings fail the job |
-| Syft | Yes: SPDX and CycloneDX local reports; SPDX CI artifact | Shell/workflow source review only | NOT VERIFIED here | CI artifact retention follows GitHub Actions settings |
-| Cosign | Yes: keyless sign and verify on main pushes; Kyverno trusts exact workflow identity | Workflow/policy source review only | NOT VERIFIED here | No push/sign on pull requests; GHCR package must be reachable to Kyverno |
+## Evidence on main
 
-## Commands to obtain actual evidence
+| Area | CI or static result | Live runtime result | Scope and limitations |
+|---|---|---|---|
+| Shell and YAML | PASS: shell syntax and yamllint passed in repository validation | NOT VERIFIED on current head | YAML lint checks syntax, not Kyverno admission behavior |
+| Kyverno | Policies retained for Pods and Deployments; policy YAML passed yamllint | NOT VERIFIED on current head | Run admission scenarios against the deployed Kyverno version |
+| Tetragon | Four observational TracingPolicies retained | NOT VERIFIED on current head; earlier user-reported test passed before the refocus | Detection depends on kernel hooks and exporter configuration; no claim of SIGKILL enforcement |
+| Suricata | PASS: Suricata 8.0.8 config and custom rule validation; Kustomize render passed in CI | NOT VERIFIED on a live K3s node | IDS only; AF_PACKET capture scoped to same-node Pod traffic on `cni0` |
+| Trivy | PASS: image scan completed in the main-branch supply-chain workflow | N/A | HIGH/CRITICAL findings fail the workflow |
+| Syft | PASS: SPDX SBOM generated and uploaded as a CI artifact | N/A | Artifact retention follows GitHub Actions settings |
+| Cosign | PASS: keyless signing and verification completed in the main-branch supply-chain workflow | N/A | Verification identity is tied to the configured GitHub Actions workflow |
+
+## Commands for live verification
 
     make all
     ./scenarios/02-test-kyverno-prevention.sh
@@ -20,4 +23,4 @@ Status is for this branch after edits. Static code was inspected, but no connect
     ./suricata/validate-config.sh
     ./suricata/test-suricata-detection.sh
 
-Replace NOT VERIFIED only after the relevant command or workflow produces its actual output.
+The Suricata detection scenario sends a test HTTP request and checks the resulting EVE JSON alert. Replace NOT VERIFIED only after the relevant command succeeds on the target cluster.
