@@ -6,7 +6,10 @@ TEST_NS=suricata-test
 NODE_LABEL=security-demo
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SENSOR_POD="$(kubectl get pod -n "$SENSOR_NS" -l app.kubernetes.io/name=suricata -o jsonpath='{.items[0].metadata.name}')"
-NODE="$(kubectl get pod -n "$SENSOR_NS" "$SENSOR_POD" -o jsonpath='{.spec.nodeName}')"
+NODE=""
+if [ -n "$SENSOR_POD" ]; then
+  NODE="$(kubectl get pod -n "$SENSOR_NS" "$SENSOR_POD" -o jsonpath='{.spec.nodeName}')"
+fi
 LABEL_ADDED=0
 
 cleanup() {
