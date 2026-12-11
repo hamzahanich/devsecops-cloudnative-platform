@@ -1,0 +1,27 @@
+%YAML 1.1
+---
+vars:
+  address-groups:
+    HOME_NET: "[10.42.0.0/16]"
+    EXTERNAL_NET: "!$HOME_NET"
+  port-groups:
+    HTTP_PORTS: "80"
+default-rule-path: /etc/suricata/rules
+rule-files:
+  - local.rules
+af-packet:
+  - interface: cni0
+    threads: auto
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      types:
+        - alert
+        - http
+logging:
+  default-log-level: info

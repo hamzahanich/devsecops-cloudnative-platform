@@ -1,95 +1,52 @@
 # Demo runbook
 
-These commands are prepared for a Linux/K3s environment with the repository checked out. They were not run during this source-only audit. Record actual output before marking any demo passed.
+Run these from the repository root on the target K3s node. Record the branch/commit and preserve actual output; do not use a script's expected text as proof.
 
-## 0. Record the environment
+## Environment check
 
-```bash
-git rev-parse HEAD
-git status --short
-kubectl version --short
-kubectl get nodes -o wide
-```
+    git rev-parse HEAD
+    kubectl get nodes -o wide
+    kubectl get pods -A
 
-Confirm the cluster and required controllers before applying test resources:
+## Deploy core
 
-```bash
-kubectl get pods -A
-kubectl get crd | grep -E 'tracingpolicies|clusterpolicies'
-```
+    ./scripts/bootstrap.sh
+    ./scripts/status.sh
 
-## 1. Image scan and SBOM
+## Kyverno prevention and image verification
 
-Build the demo image, then run the scripts against the exact local image tag:
+    ./scenarios/02-test-kyverno-prevention.sh
+    ./scenarios/03-test-supply-chain-verification.sh
 
-```bash
-IMAGE=localhost:5000/secured-app:demo
-docker build -f supply-chain/Dockerfile.demo -t "$IMAGE" .
-docker push "$IMAGE"
-./supply-chain/scan-trivy.sh "$IMAGE"
-./supply-chain/generate-sbom.sh "$IMAGE"
-ls -lh supply-chain/reports/
-```
+After the main workflow publishes a signed image, test the positive signature path:
 
-Expected evidence: Trivy JSON output and non-empty SPDX and CycloneDX files. Inspect the Trivy exit behavior before calling it a CI gate.
+    SIGNED_IMAGE=ghcr.io/hamzahanich/devsecops-cloudnative-platform/secured-app:<commit-sha> ./scenarios/03-test-supply-chain-verification.sh
 
-## 2. Sign and verify
+## Tetragon
 
-Generate or provide the matching private key, then sign and verify the same image:
+    ./scenarios/01-test-tetragon-detection.sh
 
-```bash
-./supply-chain/generate-keys.sh
-./supply-chain/sign-image.sh "$IMAGE"
-cosign verify --key supply-chain/keys/cosign.pub "$IMAGE"
-```
+Capture the script output and Tetragon Pod logs if it fails. The policy test observes an attempt to open its own /etc/shadow; it does not test SIGKILL.
 
-Prerequisite: a registry reachable at `localhost:5000` and configured for the local Docker/Cosign clients. Ensure the public key embedded in `kyverno/policies/06-verify-image-cosign.yaml` matches the generated key before testing admission. Expected evidence: Cosign verifies the same image reference. A valid signature establishes signer integrity, not that the image is benign.
+## Suricata
 
-## 3. Kyverno admission
+    ./suricata/validate-config.sh
+    ./suricata/test-suricata-detection.sh
 
-```bash
-kubectl apply -f kyverno/policies/
-./scenarios/02-test-kyverno-prevention.sh
-./scenarios/03-test-supply-chain-verification.sh
-```
+Expected PASS must come from a matching EVE JSON event with SID 1000001 and the message LAB Suricata HTTP marker detected. Inspect the sensor file:
 
-Expected evidence: each unsafe Pod is rejected with the named policy in the denial, the script exits nonzero on a missing denial, and a compliant Pod can be admitted. The current scenario checks root, filesystem and latest-tag cases; add a compliant Pod case before presenting both positive and negative admission outcomes.
+    SENSOR=$(kubectl get pod -n kube-system -l app.kubernetes.io/name=suricata -o jsonpath='{.items[0].metadata.name}')
+    kubectl exec -n kube-system "$SENSOR" -- tail -n 30 /var/log/suricata/eve.json
 
-## 4. Tetragon event
+## Supply chain
 
-```bash
-kubectl -n kube-system get ds -l app.kubernetes.io/name=tetragon
-kubectl get tracingpolicies
-./scenarios/01-test-tetragon-detection.sh
-```
+    make supply-chain IMAGE=secured-app:demo
 
-Expected evidence: a recent JSON event containing the sensitive path. Current scenario does not claim that suspicious-executable SIGKILL enforcement passed. Tetragon policy installation and selectors must be verified on the target kernel.
+GitHub Actions is the signing path. A push to main builds, scans, uploads the SPDX SBOM, pushes the image and performs keyless Cosign sign/verify. Pull requests do not publish or sign.
 
-## 5. Quarantine and NetworkPolicy
+## Optional metrics
 
-```bash
-make network
-./scenarios/04-test-network-quarantine.sh
-```
+    make monitoring
+    kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80
 
-The scenario manually invokes the controller's test trigger using the local user's Kubernetes credentials. It validates the label and a DNS before/after path; it does not prove that a Tetragon event reaches the in-cluster controller or that its service-account RBAC works. The in-cluster controller setup is part of `make network`.
-
-
-The scenario requires DNS to work before the label and fail after it. If it does not, record the CNI/network-policy implementation and inspect all policies selecting the Pod before claiming isolation.
-
-Note: `make all` does not run the separate `supply-chain` target. Run the image build/scan/SBOM/signing steps independently.
-
-## 6. Monitoring
-
-```bash
-make monitoring
-kubectl -n monitoring get pods
-kubectl -n monitoring get prometheusrules
-kubectl -n monitoring get servicemonitors
-```
-
-Expected evidence: ready Prometheus/Grafana workloads, loaded rules and healthy scrape targets. A PrometheusRule manifest alone does not prove an alert fired.
-
-## Evidence log
-
-For each demo, save the exact command, exit status, relevant output, cluster version and date. Never replace missing output with a PASS line.
+Prometheus/Grafana are optional and contain no project-specific security alert rules.

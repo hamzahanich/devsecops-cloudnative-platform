@@ -19,13 +19,17 @@ spec:
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
         resources: ["pods"]
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments"]
     namespaceSelector:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
           values: ["secured-apps", "production"]
   matchImageReferences:
-    - glob: "ghcr.io/*"
+    - glob: "ghcr.io/hamzahanich/devsecops-cloudnative-platform/*"
     - glob: "docker.io/*"
     - glob: "localhost:5000/*"
     - glob: "registry.local:5000/*"
@@ -33,14 +37,12 @@ spec:
   attestors:
     - name: cosign
       cosign:
-        key:
-          data: |-
-            -----BEGIN PUBLIC KEY-----
-            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE6MMUD5I6KSpyagSH4QpJLBS9/0l3
-            6dTHlQzPh3qXwiKgrVc+bBlLbFsESjAsvZxp30baRe7PbSjQ0Y9lkrbaYw==
-            -----END PUBLIC KEY-----
+        keyless:
+          identities:
+            - subject: "https://github.com/hamzahanich/devsecops-cloudnative-platform/.github/workflows/supply-chain.yml@refs/heads/main"
+              issuer: "https://token.actions.githubusercontent.com"
   validations:
     - expression: >-
         images.containers.map(image,
           verifyImageSignatures(image, [attestors.cosign])).all(verified, verified > 0)
-      message: "Every image in secured-apps and production must have a valid Cosign signature."
+      message: "Images in secured-apps and production must be signed by this repository's main-branch GitHub Actions supply-chain workflow."

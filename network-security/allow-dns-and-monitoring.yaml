@@ -1,4 +1,4 @@
-# Autorisation des flux légitimes minimaux pour les pods applicatifs non quarantined.
+# Allow only essential traffic for selected secured-app workloads.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -8,11 +8,6 @@ spec:
   podSelector:
     matchLabels:
       app: secured-app
-    matchExpressions:
-      - key: security-status
-        operator: NotIn
-        values:
-          - quarantined
   policyTypes:
     - Ingress
     - Egress

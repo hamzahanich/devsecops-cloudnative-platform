@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: suricata-test
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: suricata-http-server
+  namespace: suricata-test
+  labels:
+    app: suricata-http-server
+spec:
+  nodeSelector:
+    security-demo: suricata
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: server
+      image: python:3.13.2-alpine3.21
+      command: ["python", "-c"]
+      args:
+        - |
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+          class Handler(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(200)
+                  self.end_headers()
+                  self.wfile.write(b"suricata test ok\n")
+          HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+      ports:
+        - containerPort: 8080
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: suricata-http-server
+  namespace: suricata-test
+spec:
+  selector:
+    app: suricata-http-server
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: suricata-http-client
+  namespace: suricata-test
+spec:
+  nodeSelector:
+    security-demo: suricata
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: python:3.13.2-alpine3.21
+      command: ["python", "-c"]
+      args:
+        - |
+          import urllib.request
+          response = urllib.request.urlopen("http://suricata-http-server:8080/suricata-test?marker=lab", timeout=20)
+          print("HTTP status:", response.status)
+          raise SystemExit(0 if response.status == 200 else 1)
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
