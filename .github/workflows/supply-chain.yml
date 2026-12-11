@@ -51,7 +51,7 @@ jobs:
           set -euo pipefail
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE_REF" | tee /tmp/docker-push.log
-          IMAGE_DIGEST="$(sed -nE 's/.*digest: (sha256:[[:xdigit:]]+).*/\\1/p' /tmp/docker-push.log | tail -n 1)"
+          IMAGE_DIGEST="$(sed -nE 's/.*digest: (sha256:[[:xdigit:]]+).*/\1/p' /tmp/docker-push.log | tail -n 1)"
           if [ -z "$IMAGE_DIGEST" ]; then
             echo "[ERROR] Could not read the pushed image digest."
             exit 1
