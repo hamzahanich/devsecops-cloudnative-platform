@@ -46,7 +46,11 @@ jobs:
       - name: Evaluate Kyverno CEL policies against compliant Pod and Deployment examples
         env:
           KYVERNO_NAMESPACE: kyverno
-          KYVERNO_SERVICEACCOUNT_NAME: kyverno
+          KYVERNO_SERVICEACCOUNT_NAME: kyverno-admission-controller
+          KYVERNO_DEPLOYMENT: kyverno-admission-controller
+          KYVERNO_POD_NAME: kyverno-cli-check
+          INIT_CONFIG: kyverno
+          METRICS_CONFIG: kyverno-metrics
         run: |
           cat > "$RUNNER_TEMP/compliant-pod.yaml" <<'EOF'
           apiVersion: v1
