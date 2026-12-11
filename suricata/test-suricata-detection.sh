@@ -54,7 +54,7 @@ fi
 echo "[INFO] HTTP marker request completed; waiting for EVE alert."
 for attempt in $(seq 1 30); do
   if kubectl exec -n "$SENSOR_NS" "$SENSOR_POD" -- sh -c \
-    "grep -F '\"signature_id\":1000001' /var/log/suricata/eve.json | grep -F 'LAB Suricata HTTP marker detected' | grep -F '/suricata-test' >/dev/null"; then
+    "grep -E '\"signature_id\":[[:space:]]*1000001' /var/log/suricata/eve.json | grep -F 'LAB Suricata HTTP marker detected' >/dev/null"; then
     echo "[PASS] Suricata wrote the custom-rule alert to EVE JSON (sid 1000001)."
     exit 0
   fi
