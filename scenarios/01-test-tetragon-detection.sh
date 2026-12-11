@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-NAMESPACE="monitoring"
-POD="tetragon-policy-test"
-POLICY="detect-sensitive-file-access"
+NAMESPACE=tetragon-test
+POD=tetragon-policy-test
+POLICY=detect-sensitive-file-access
 
+kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
 cleanup() {
-  kubectl delete pod "$POD" -n "$NAMESPACE" --wait=false >/dev/null 2>&1 || true
+  kubectl delete namespace "$NAMESPACE" --wait=false >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-echo "=== [Scenario 1] Tetragon Runtime Event Test ==="
-# monitoring is exempt from the project's Kyverno root-user validation policy,
-# and Tetragon's default JSON denylist does not suppress this namespace.
-# This short-lived, unprivileged-root test Pod has no host mounts; it only opens
-# its own /etc/shadow so the security_file_open policy can observe the hook.
+echo "=== Tetragon sensitive-file observation test ==="
+# This isolated root test Pod opens only its own /etc/shadow. It has no host
+# mounts; the namespace is exempted from Kyverno because UID 0 is required.
 kubectl run "$POD" \
   --namespace "$NAMESPACE" \
   --image=alpine:3.19.1 \
@@ -36,7 +35,6 @@ kubectl run "$POD" \
   }'
 kubectl wait --namespace "$NAMESPACE" --for=condition=Ready "pod/$POD" --timeout=120s
 
-echo "--- Test 1A: Observe the sensitive-file policy event ---"
 START_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 kubectl exec -n "$NAMESPACE" "$POD" -- head -c 0 /etc/shadow >/dev/null
 FOUND_EVENT=false
@@ -56,4 +54,4 @@ else
   exit 1
 fi
 
-echo "[INFO] SIGKILL behavior for suspicious execs requires a separate image containing a matching executable; this scenario does not claim that test passed."
+echo "[INFO] The four policies are observational. This test does not claim SIGKILL or successful privilege escalation."
