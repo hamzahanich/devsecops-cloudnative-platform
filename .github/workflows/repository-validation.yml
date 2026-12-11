@@ -27,13 +27,14 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check yamllint
           yamllint -d relaxed cluster ebpf-tetragon kyverno monitoring network-security scenarios supply-chain suricata
-      - name: Install Cosign for Kyverno CLI release verification
-        uses: sigstore/cosign-installer@v3.9.0
-      - name: Install Kyverno CLI
-        uses: kyverno/action-install-cli@v0.2.0
+      - name: Install Go toolchain
+        uses: actions/setup-go@v6
         with:
-          release: v1.20.0
-          verify: true
+          go-version: "1.27.5"
+      - name: Build pinned Kyverno CLI from authenticated module source
+        env:
+          GOSUMDB: sum.golang.org
+        run: go install github.com/kyverno/kyverno/cmd/kyverno@v1.20.0
       - name: Evaluate Kyverno CEL policies against compliant Pod and Deployment examples
         run: |
           cat > "$RUNNER_TEMP/compliant-pod.yaml" <<'EOF'
