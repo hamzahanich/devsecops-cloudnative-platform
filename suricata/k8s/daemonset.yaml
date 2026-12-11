@@ -25,7 +25,7 @@ spec:
           image: ghcr.io/jasonish/suricata:8.0.8
           imagePullPolicy: IfNotPresent
           command: ["suricata"]
-          args: ["-c", "/etc/suricata/suricata.yaml"]
+          args: ["--af-packet", "-c", "/etc/suricata/suricata.yaml"]
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false
