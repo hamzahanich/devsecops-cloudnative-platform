@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-IMAGE_TARGET="${1:-secured-app:1.0.0}"
+IMAGE_TARGET="${1:-secured-app:demo}"
 REPORTS_DIR="$(dirname "$0")/reports"
 mkdir -p "$REPORTS_DIR"
 
