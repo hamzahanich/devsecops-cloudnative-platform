@@ -44,6 +44,8 @@ jobs:
           go build -o "$RUNNER_TEMP/kyverno-bin/kyverno" ./cmd/kyverno
           echo "$RUNNER_TEMP/kyverno-bin" >> "$GITHUB_PATH"
       - name: Evaluate Kyverno CEL policies against compliant Pod and Deployment examples
+        env:
+          KYVERNO_NAMESPACE: kyverno
         run: |
           cat > "$RUNNER_TEMP/compliant-pod.yaml" <<'EOF'
           apiVersion: v1
