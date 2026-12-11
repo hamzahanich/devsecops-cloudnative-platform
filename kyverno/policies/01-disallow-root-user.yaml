@@ -42,5 +42,5 @@ spec:
     - message: "Les conteneurs doivent s'exécuter en non-root. Définissez runAsNonRoot: true et un UID supérieur à 0."
       expression: >-
         variables.containers.all(c,
-          c.?securityContext.?runAsNonRoot.orValue(object.spec.?securityContext.?runAsNonRoot.orValue(false)) == true &&
+          c.?securityContext.?runAsNonRoot.orValue(variables.podSpec.?securityContext.?runAsNonRoot.orValue(false)) == true &&
           c.?securityContext.?runAsUser.orValue(object.spec.?securityContext.?runAsUser.orValue(1)) > 0)
