@@ -21,11 +21,7 @@ From the repository root:
     ./suricata/install-suricata.sh
     kubectl get pods -n kube-system -l app.kubernetes.io/name=suricata -o wide
 
-Inspect the newest EVE alerts:
-
-    kubectl exec -n kube-system deploy/suricata -- tail -n 20 /var/log/suricata/eve.json
-
-Because this is a DaemonSet, select a sensor Pod rather than a Deployment when running that command:
+Inspect the newest EVE alerts by selecting a sensor Pod:
 
     SENSOR=$(kubectl get pod -n kube-system -l app.kubernetes.io/name=suricata -o jsonpath='{.items[0].metadata.name}')
     kubectl exec -n kube-system "$SENSOR" -- tail -n 20 /var/log/suricata/eve.json
