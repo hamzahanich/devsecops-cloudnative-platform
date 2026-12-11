@@ -1,72 +1,59 @@
-# ==============================================================================
-# Makefile - DevSecOps Cloud-Native Platform
-# ==============================================================================
-
 SHELL := /bin/bash
+IMAGE ?= secured-app:demo
 
-.PHONY: all help cluster tetragon kyverno network supply-chain monitoring test clean status
+.PHONY: all help cluster tetragon kyverno network suricata supply-chain monitoring test clean status
 
-all: cluster tetragon kyverno network monitoring
+all: cluster tetragon kyverno network suricata
 
 help:
-	@echo "DevSecOps Cloud-Native Platform - Make targets:"
-	@echo "  make cluster        - Install and harden local k3s cluster with eBPF support"
-	@echo "  make tetragon       - Deploy Cilium Tetragon and eBPF TracingPolicies"
-	@echo "  make kyverno        - Deploy Kyverno admission controller and Zero-Trust policies"
-	@echo "  make network        - Apply Zero-Trust NetworkPolicies and quarantine controller"
-	@echo "  make supply-chain   - Generate Cosign keys, scan with Trivy, and generate SBOM"
-	@echo "  make monitoring     - Deploy Prometheus stack, alerts, and Grafana dashboard"
-	@echo "  make status         - Run full-stack platform health audit"
-	@echo "  make test           - Run all 4 red-team / blue-team validation scenarios"
-	@echo "  make clean          - Remove test resources and temporary namespaces"
+	@echo "K3s Kubernetes security demo targets:"
+	@echo "  make all          - Install K3s, Tetragon, Kyverno, policies and Suricata"
+	@echo "  make cluster      - Install/harden local K3s"
+	@echo "  make tetragon     - Install Tetragon and its four observation policies"
+	@echo "  make kyverno      - Install Kyverno and admission policies"
+	@echo "  make network      - Apply default-deny and explicit allow NetworkPolicies"
+	@echo "  make suricata     - Install the Suricata cni0 IDS sensor"
+	@echo "  make supply-chain - Build, scan and create an SBOM for the demo image"
+	@echo "  make monitoring   - Optional Prometheus and Grafana metrics stack"
+	@echo "  make status       - Show component health"
+	@echo "  make test         - Run Kyverno, Tetragon, signature and Suricata scenarios"
+	@echo "  make clean        - Remove short-lived test namespaces and Pods"
 
 cluster:
-	@chmod +x cluster/install-k3s.sh
-	@./cluster/install-k3s.sh
+	@bash cluster/install-k3s.sh
 
 tetragon:
-	@chmod +x ebpf-tetragon/install-tetragon.sh
-	@./ebpf-tetragon/install-tetragon.sh
+	@bash ebpf-tetragon/install-tetragon.sh
 
 kyverno:
-	@chmod +x kyverno/install-kyverno.sh
-	@./kyverno/install-kyverno.sh
+	@bash kyverno/install-kyverno.sh
 
 network:
 	@kubectl create namespace secured-apps --dry-run=client -o yaml | kubectl apply -f -
 	@kubectl apply -f network-security/default-deny-all.yaml
 	@kubectl apply -f network-security/allow-dns-and-monitoring.yaml
-	@kubectl apply -f network-security/auto-quarantine/quarantine-networkpolicy.yaml
-	@kubectl create configmap quarantine-controller-script \
-		--from-file=network-security/auto-quarantine/quarantine-controller.py \
-		-n kube-system --dry-run=client -o yaml | kubectl apply -f -
-	@kubectl apply -f network-security/auto-quarantine/quarantine-deployment.yaml
+
+suricata:
+	@bash suricata/install-suricata.sh
 
 supply-chain:
-	@chmod +x supply-chain/*.sh
-	@./supply-chain/generate-keys.sh
-	@./supply-chain/scan-trivy.sh
-	@./supply-chain/generate-sbom.sh
+	@docker build -f supply-chain/Dockerfile.demo -t "$(IMAGE)" .
+	@bash supply-chain/scan-trivy.sh "$(IMAGE)"
+	@bash supply-chain/generate-sbom.sh "$(IMAGE)"
+	@echo "Cosign keyless signing and verification run on pushes to main in GitHub Actions."
 
 monitoring:
-	@chmod +x monitoring/install-monitoring.sh
-	@./monitoring/install-monitoring.sh
+	@bash monitoring/install-monitoring.sh
 
 status:
-	@chmod +x scripts/status.sh
-	@./scripts/status.sh
+	@bash scripts/status.sh
 
 test:
-	@chmod +x scenarios/*.sh
-	@echo "[*] Running Scenario 1: Tetragon eBPF Runtime Interception..."
-	@./scenarios/01-test-tetragon-detection.sh
-	@echo "[*] Running Scenario 2: Kyverno Zero-Trust Admission..."
-	@./scenarios/02-test-kyverno-prevention.sh
-	@echo "[*] Running Scenario 3: Supply Chain Signature Verification..."
-	@./scenarios/03-test-supply-chain-verification.sh
-	@echo "[*] Running Scenario 4: Automated Network Quarantine..."
-	@./scenarios/04-test-network-quarantine.sh
+	@bash scenarios/01-test-tetragon-detection.sh
+	@bash scenarios/02-test-kyverno-prevention.sh
+	@bash scenarios/03-test-supply-chain-verification.sh
+	@bash suricata/test-suricata-detection.sh
 
 clean:
-	@kubectl delete namespace test-runtime-security test-zero-trust --ignore-not-found
+	@kubectl delete namespace test-runtime-security test-zero-trust tetragon-test suricata-test --ignore-not-found
 	@kubectl delete pod compromised-candidate unsigned-image-pod -n secured-apps --ignore-not-found
