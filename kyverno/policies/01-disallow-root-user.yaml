@@ -43,4 +43,4 @@ spec:
       expression: >-
         variables.containers.all(c,
           c.?securityContext.?runAsNonRoot.orValue(variables.podSpec.?securityContext.?runAsNonRoot.orValue(false)) == true &&
-          c.?securityContext.?runAsUser.orValue(object.spec.?securityContext.?runAsUser.orValue(1)) > 0)
+          c.?securityContext.?runAsUser.orValue(variables.podSpec.?securityContext.?runAsUser.orValue(1)) > 0)
