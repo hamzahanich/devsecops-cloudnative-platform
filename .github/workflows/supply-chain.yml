@@ -1,0 +1,57 @@
+name: Supply chain security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-scan-sbom:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      IMAGE_REF: ghcr.io/hamzahanich/devsecops-cloudnative-platform/secured-app:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build demo image
+        run: docker build -f supply-chain/Dockerfile.demo -t "$IMAGE_REF" .
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@0.33.0
+        with:
+          image-ref: ${{ env.IMAGE_REF }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@v0.20.6
+      - name: Generate SPDX SBOM
+        run: syft "$IMAGE_REF" -o spdx-json=sbom-spdx.json
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: secured-app-sbom
+          path: sbom-spdx.json
+          if-no-files-found: error
+      - name: Install Cosign
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@v3.9.0
+      - name: Push and keylessly sign on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_REF"
+          cosign sign --yes "$IMAGE_REF"
+          cosign verify \
+            --certificate-identity "https://github.com/hamzahanich/devsecops-cloudnative-platform/.github/workflows/supply-chain.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$IMAGE_REF"
