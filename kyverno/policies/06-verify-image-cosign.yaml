@@ -29,7 +29,7 @@ spec:
           operator: In
           values: ["secured-apps", "production"]
   matchImageReferences:
-    - glob: "ghcr.io/*"
+    - glob: "ghcr.io/hamzahanich/devsecops-cloudnative-platform/*"
     - glob: "docker.io/*"
     - glob: "localhost:5000/*"
     - glob: "registry.local:5000/*"
