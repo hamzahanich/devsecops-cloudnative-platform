@@ -48,10 +48,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE_REF"
-          cosign sign --yes "$IMAGE_REF"
+          docker push "$IMAGE_REF" | tee /tmp/docker-push.log
+          IMAGE_DIGEST="$(sed -nE 's/.*digest: (sha256:[[:xdigit:]]+).*/\\1/p' /tmp/docker-push.log | tail -n 1)"
+          if [ -z "$IMAGE_DIGEST" ]; then
+            echo "[ERROR] Could not read the pushed image digest."
+            exit 1
+          fi
+          IMAGE_BY_DIGEST="${IMAGE_REF%:*}@${IMAGE_DIGEST}"
+          echo "Signing immutable image reference: $IMAGE_BY_DIGEST"
+          for attempt in 1 2 3; do
+            if cosign sign --yes "$IMAGE_BY_DIGEST"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "[ERROR] Keyless signing failed after three attempts."
+              exit 1
+            fi
+            sleep $((attempt * 15))
+          done
           cosign verify \
             --certificate-identity "https://github.com/hamzahanich/devsecops-cloudnative-platform/.github/workflows/supply-chain.yml@refs/heads/main" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            "$IMAGE_REF"
+            "$IMAGE_BY_DIGEST"
