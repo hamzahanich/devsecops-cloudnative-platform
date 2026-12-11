@@ -27,6 +27,75 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check yamllint
           yamllint -d relaxed cluster ebpf-tetragon kyverno monitoring network-security scenarios supply-chain suricata
+      - name: Install Cosign for Kyverno CLI release verification
+        uses: sigstore/cosign-installer@v3.9.0
+      - name: Install Kyverno CLI
+        uses: kyverno/action-install-cli@v0.2.0
+        with:
+          release: v1.20.0
+          verify: true
+      - name: Evaluate Kyverno CEL policies against compliant Pod and Deployment examples
+        run: |
+          cat > "$RUNNER_TEMP/compliant-pod.yaml" <<'EOF'
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: compliant-pod
+            namespace: test-zero-trust
+          spec:
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 10001
+            containers:
+              - name: app
+                image: alpine:3.19.1
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 10001
+                  readOnlyRootFilesystem: true
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: ["ALL"]
+          EOF
+          cat > "$RUNNER_TEMP/compliant-deployment.yaml" <<'EOF'
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: compliant-deployment
+            namespace: test-zero-trust
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: compliant
+            template:
+              metadata:
+                labels:
+                  app: compliant
+              spec:
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 10001
+                containers:
+                  - name: app
+                    image: alpine:3.19.1
+                    securityContext:
+                      runAsNonRoot: true
+                      runAsUser: 10001
+                      readOnlyRootFilesystem: true
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop: ["ALL"]
+          EOF
+          kyverno apply \
+            kyverno/policies/01-disallow-root-user.yaml \
+            kyverno/policies/02-readonly-root-filesystem.yaml \
+            kyverno/policies/03-drop-all-capabilities.yaml \
+            kyverno/policies/04-disallow-privilege-escalation.yaml \
+            kyverno/policies/05-block-latest-tag.yaml \
+            --resource "$RUNNER_TEMP/compliant-pod.yaml" \
+            --resource "$RUNNER_TEMP/compliant-deployment.yaml" \
+            --warn-exit-code 1
       - name: Validate Suricata config, custom rule and Kustomize output
         run: |
           docker run --rm --entrypoint suricata \
