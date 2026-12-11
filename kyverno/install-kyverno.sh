@@ -15,8 +15,8 @@ helm upgrade --install kyverno kyverno/kyverno \
 echo "[INFO] Waiting for Kyverno admission controller deployment..."
 kubectl rollout status deployment/kyverno-admission-controller -n kyverno --timeout=180s
 
-echo "[INFO] Applying Zero-Trust ClusterPolicies..."
+echo "[INFO] Applying Kyverno ValidatingPolicies..."
 kubectl apply -f "$(dirname "$0")/policies/"
 
 echo "[OK] Kyverno and Zero-Trust policies deployed."
-kubectl get clusterpolicies
+kubectl get validatingpolicies.policies.kyverno.io,imagevalidatingpolicies.policies.kyverno.io
