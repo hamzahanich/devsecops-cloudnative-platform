@@ -1,45 +1,7 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: suricata-config
-  namespace: kube-system
-data:
-  suricata.yaml: |
-    %YAML 1.1
-    ---
-    vars:
-      address-groups:
-        HOME_NET: "[10.42.0.0/16]"
-        EXTERNAL_NET: "!$HOME_NET"
-      port-groups:
-        HTTP_PORTS: "80"
-    default-rule-path: /etc/suricata/rules
-    rule-files:
-      - local.rules
-    af-packet:
-      - interface: cni0
-        threads: auto
-        cluster-id: 99
-        cluster-type: cluster_flow
-        defrag: yes
-    outputs:
-      - eve-log:
-          enabled: yes
-          filetype: regular
-          filename: eve.json
-          types:
-            - alert
-            - http
-    logging:
-      default-log-level: info
-  local.rules: |
-    alert http any any -> any any (msg:"LAB Suricata HTTP marker detected"; flow:established,to_server; http.uri; content:"/suricata-test"; sid:1000001; rev:1;)
----
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: suricata
-  namespace: kube-system
   labels:
     app.kubernetes.io/name: suricata
     app.kubernetes.io/component: ids
