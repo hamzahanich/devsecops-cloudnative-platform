@@ -34,6 +34,7 @@ LABEL_ADDED=1
 kubectl apply -f "$BASE_DIR/suricata/test/workloads.yaml"
 kubectl wait -n "$TEST_NS" --for=condition=Ready pod/suricata-http-server --timeout=120s
 
+phase=""
 for attempt in $(seq 1 60); do
   phase="$(kubectl get pod -n "$TEST_NS" suricata-http-client -o jsonpath='{.status.phase}' 2>/dev/null || true)"
   if [ "$phase" = Succeeded ]; then
@@ -45,7 +46,7 @@ for attempt in $(seq 1 60); do
   fi
   sleep 2
 done
-if [ "\${phase:-}" != Succeeded ]; then
+if [ "$phase" != Succeeded ]; then
   kubectl describe pod -n "$TEST_NS" suricata-http-client || true
   echo "[FAIL] Timed out waiting for the HTTP marker request."
   exit 1
@@ -54,7 +55,7 @@ fi
 echo "[INFO] HTTP marker request completed; waiting for EVE alert."
 for attempt in $(seq 1 30); do
   if kubectl exec -n "$SENSOR_NS" "$SENSOR_POD" -- sh -c \
-    "grep -E '\"signature_id\":[[:space:]]*1000001' /var/log/suricata/eve.json | grep -F 'LAB Suricata HTTP marker detected' >/dev/null"; then
+    'grep -E "\"signature_id\":[[:space:]]*1000001" /var/log/suricata/eve.json | grep -F "LAB Suricata HTTP marker detected" >/dev/null'; then
     echo "[PASS] Suricata wrote the custom-rule alert to EVE JSON (sid 1000001)."
     exit 0
   fi
