@@ -32,7 +32,7 @@ Validate the config and custom rule with the pinned image:
 
 ## Reproduce the IDS alert
 
-The test briefly labels the sensor's node, schedules a compliant HTTP server and client on that same node, sends one request to /suricata-test?marker=lab, checks EVE for signature ID 1000001 and the expected message, then removes the test namespace and temporary node label.
+The test selects the sensor's node through the node hostname label, schedules a compliant HTTP server and client on that node, sends one request to /suricata-test?marker=<run marker>, checks EVE for signature ID 1000001, the expected message and the marker of this run, then removes the test namespace. The per-run marker prevents a previous alert from satisfying the check.
 
     ./suricata/test-suricata-detection.sh
 

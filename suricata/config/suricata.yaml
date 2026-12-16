@@ -15,6 +15,11 @@ af-packet:
     cluster-id: 99
     cluster-type: cluster_flow
     defrag: yes
+# Explicit so the HTTP parser (and therefore http.uri in local.rules) is enabled.
+app-layer:
+  protocols:
+    http:
+      enabled: yes
 outputs:
   - eve-log:
       enabled: yes

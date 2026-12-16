@@ -14,9 +14,10 @@ helm upgrade --install tetragon cilium/tetragon \
   -f "$(dirname "$0")/values-tetragon.yaml"
 
 echo "[INFO] Waiting for Tetragon rollout..."
-kubectl rollout status daemonset/tetragon -n kube-system --timeout=120s || true
+kubectl rollout status daemonset/tetragon -n kube-system --timeout=180s
 
 echo "[INFO] Applying eBPF TracingPolicies..."
+kubectl wait --for=condition=Established crd/tracingpolicies.cilium.io --timeout=120s
 kubectl apply -f "$(dirname "$0")/policies/"
 
 echo "[OK] Tetragon and eBPF TracingPolicies successfully applied."

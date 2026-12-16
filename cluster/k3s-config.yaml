@@ -1,12 +1,12 @@
 # Configuration durcie pour k3s
 # ==============================================================================
-write-kubeconfig-mode: "0644"
+write-kubeconfig-mode: "0600"
 disable:
   - traefik
   - servicelb
   - local-storage
 
-# Active Pod Security Standards et audit logs si nécessaire
+# Options API et kubelet (ne configure pas les audit logs)
 kube-apiserver-arg:
   - "anonymous-auth=false"
   - "profiling=false"

@@ -12,7 +12,8 @@ metadata:
     app: suricata-http-server
 spec:
   nodeSelector:
-    security-demo: suricata
+    kubernetes.io/hostname: SURICATA_TEST_NODE
+  automountServiceAccountToken: false
   securityContext:
     runAsNonRoot: true
     runAsUser: 1000
@@ -32,6 +33,11 @@ spec:
                   self.end_headers()
                   self.wfile.write(b"suricata test ok\n")
           HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+      readinessProbe:
+        httpGet:
+          path: /healthz
+          port: 8080
+        periodSeconds: 2
       ports:
         - containerPort: 8080
       securityContext:
@@ -60,8 +66,9 @@ metadata:
   namespace: suricata-test
 spec:
   nodeSelector:
-    security-demo: suricata
+    kubernetes.io/hostname: SURICATA_TEST_NODE
   restartPolicy: Never
+  automountServiceAccountToken: false
   securityContext:
     runAsNonRoot: true
     runAsUser: 1000
@@ -70,14 +77,23 @@ spec:
       type: RuntimeDefault
   containers:
     - name: client
+      env:
+        - name: TEST_MARKER
+          value: SURICATA_TEST_MARKER
       image: python:3.13.2-alpine3.21
       command: ["python", "-c"]
       args:
         - |
-          import urllib.request
-          response = urllib.request.urlopen("http://suricata-http-server:8080/suricata-test?marker=lab", timeout=20)
-          print("HTTP status:", response.status)
-          raise SystemExit(0 if response.status == 200 else 1)
+          import os, time, urllib.request
+          for attempt in range(30):
+              try:
+                  response = urllib.request.urlopen(
+                      "http://suricata-http-server:8080/suricata-test?marker=" + os.environ["TEST_MARKER"], timeout=5)
+                  print("HTTP status:", response.status)
+                  raise SystemExit(0 if response.status == 200 else 1)
+              except (OSError, urllib.error.URLError):
+                  time.sleep(2)
+          raise SystemExit("HTTP server did not become reachable")
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
