@@ -1,26 +1,22 @@
 # Configuration Helm pour Cilium Tetragon (eBPF Runtime Security)
 # ==============================================================================
+# Tetragon runs with the chart's default securityContext: not privileged, with
+# SYS_ADMIN, SYS_PTRACE, SYS_RESOURCE, DAC_OVERRIDE and SYSLOG capabilities.
+# If your node needs privileged mode, set tetragon.securityContext.privileged: true.
 
 tetragon:
   # Activer l'exportation des métriques Prometheus
   prometheus:
     enabled: true
     port: 2112
+    # The ServiceMonitor CRDs come from the optional monitoring stack.
     serviceMonitor:
-      enabled: true
-      labels:
-        release: prometheus
+      enabled: false
 
   # Keep the stdout export focused on policy-driven kprobe events.
   # This reduces log volume; the Tetragon event stream is otherwise unchanged.
   exportAllowList: |-
     {"event_set":["PROCESS_KPROBE"]}
-
-  # Structured JSON stdout export for direct inspection and scenario tests
-  export:
-    mode: "stdout"
-    filenames:
-      - "/var/log/tetragon/tetragon.log"
 
   # Activation du mode BTF et des sondes kprobes/tracepoints
   btf: ""
@@ -34,6 +30,9 @@ tetragon:
       cpu: 100m
       memory: 128Mi
 
-  # Sécurité du daemonset Tetragon
-  securityContext:
-    privileged: true
+# Chart-root export settings: the chart has no tetragon.export block.
+# The stdout sidecar tails {exportDirectory}/{filename}.
+export:
+  mode: stdout
+  filenames:
+    - tetragon.log

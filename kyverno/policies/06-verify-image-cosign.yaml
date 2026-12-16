@@ -7,8 +7,8 @@ metadata:
     policies.kyverno.io/category: "Software Supply Chain Security"
     policies.kyverno.io/severity: "critical"
     policies.kyverno.io/description: >-
-      Exige que les images des namespaces sécurisés soient signées par la clé publique
-      de l'organisation via Cosign.
+      Exige une signature Cosign keyless émise par le workflow main de ce dépôt
+      pour toutes les images des namespaces sécurisés.
 spec:
   validationActions: [Deny]
   webhookConfiguration:
@@ -29,11 +29,7 @@ spec:
           operator: In
           values: ["secured-apps", "production"]
   matchImageReferences:
-    - glob: "ghcr.io/hamzahanich/devsecops-cloudnative-platform/*"
-    - glob: "docker.io/*"
-    - glob: "localhost:5000/*"
-    - glob: "registry.local:5000/*"
-    - glob: "devsecops-demo/*"
+    - glob: "*"
   attestors:
     - name: cosign
       cosign:

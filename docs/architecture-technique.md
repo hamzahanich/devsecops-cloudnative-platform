@@ -27,6 +27,6 @@ Tetragon and Suricata are separate sensors. No integration or automated response
 
 - Suricata observes the configured cni0 interface, not all traffic in the cluster. The test pins both Pods to the sensor node.
 - The Suricata container is not privileged. It adds NET_RAW and NET_ADMIN; all other capabilities are dropped. A hostPath directory holds EVE logs.
-- Tetragon requires node-level eBPF access and is deployed as a privileged DaemonSet by its chart.
+- Tetragon requires node-level eBPF access. It uses the chart's default capability set (SYS_ADMIN, SYS_PTRACE, SYS_RESOURCE, DAC_OVERRIDE, SYSLOG) instead of a privileged container; set tetragon.securityContext.privileged: true in ebpf-tetragon/values-tetragon.yaml if your node needs it.
 - Kyverno excludes kube-system, kyverno, monitoring, and the dedicated tetragon-test namespace from the general container-hardening policies. Keep workload namespaces out of this list.
 - Image signatures are trusted only from the exact main branch workflow and only enforced in secured-apps and production.
