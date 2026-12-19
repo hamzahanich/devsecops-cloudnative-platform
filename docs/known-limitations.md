@@ -14,3 +14,5 @@
 - This validation environment cannot start a local Kubernetes cluster: Kyverno, Tetragon and live Suricata tests are NOT VERIFIED.
 - Local Trivy found 6 HIGH findings in Go 1.27.4; rebuild with Go 1.27.5 and rescan before publication.
 - Local Cosign verification is blocked by Sigstore CDN DNS resolution; a historical GitHub Actions run did execute signing and verification successfully on main.
+- GitHub-hosted Kind: Suricata generated HTTP 200 traffic but did not produce SID 1000001 in EVE JSON on the Kind `eth0` capture. Kind Pod traffic does not provide the same capture path as K3s `cni0`; rerun on K3s for final evidence.
+- GitHub-hosted Kind: Tetragon deployed and applied four TracingPolicies, but the sensitive-file scenario produced no exporter event. This run needs a dedicated Linux runner with host kernel/BTF access or a real K3s node.

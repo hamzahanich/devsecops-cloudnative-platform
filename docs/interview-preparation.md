@@ -30,3 +30,5 @@
 **What is not verified?** Any behavior that requires the target cluster or a successful CI execution is labeled NOT VERIFIED in docs/verification-report.md.
 
 **Que peut-on montrer sans inventer de résultat ?** Montrer le build Docker réussi, la validation Suricata réussie, les 9 packages Syft, les chiffres Trivy locaux et les runs GitHub Actions historiques. Distinguer clairement chaque test live encore NON VÉRIFIÉ.
+
+**Résultats live GitHub Actions vérifiés :** Kyverno a réalisé 9 tests passants sur Kind; Supply Chain a passé Trivy, produit 9 packages Syft et signé/vérifié l’image avec Cosign OIDC. Suricata a généré HTTP 200 sur Kind mais n'a pas écrit l'alerte SID 1000001 sur `eth0`; Tetragon s'est déployé mais n'a exporté aucun événement sensible sur ce runner.

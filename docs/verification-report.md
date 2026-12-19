@@ -12,12 +12,19 @@ Ce rapport sépare validation statique, exécution CI historique et tests Kubern
 | YAML / yamllint | 1 commande sur les répertoires configurés | 1 | 0 | PASS avec avertissements de longueur de ligne |
 | Configuration Suricata | 1 | 1 | 0 | PASS, 1 règle chargée |
 | Build Docker | 1 | 1 | 0 | PASS, image `secured-app:demo` créée |
-| Trivy local | 1 | 0 | 1 | 6 HIGH, 0 CRITICAL sur le binaire compilé localement avec Go 1.27.4 |
-| Syft local | 1 | 1 | 0 | 9 packages, 946 fichiers |
-| Kyverno | 0 exécuté | 0 | 0 | NON VÉRIFIÉ, aucun cluster Kubernetes disponible |
-| Tetragon | 0 exécuté | 0 | 0 | NON VÉRIFIÉ |
-| Suricata live | 0 exécuté | 0 | 0 | NON VÉRIFIÉ |
-| Signature Cosign locale | 0 vérifié | 0 | 0 | NON VÉRIFIÉ à cause du DNS Sigstore |
+| Trivy GitHub Actions | 1 | 1 | 0 | 0 HIGH, 0 CRITICAL sur le run 50496352607 |
+| Syft GitHub Actions | 1 | 1 | 0 | 9 packages |
+| Kyverno Kind live | 9 | 9 | 0 | 6 refus de sécurité, 2 workloads conformes admis, 1 image unsigned refusée |
+| Tetragon Kind live | 1 | 0 | 1 | 0 événement détecté après installation réelle |
+| Suricata Kind live | 1 | 0 | 1 | HTTP 200, 0 alerte SID 1000001 dans EVE |
+| Signature Cosign GitHub Actions | 1 | 1 | 0 | Signature keyless signée puis vérifiée |
+
+## Runs GitHub Actions de référence
+
+| Run | Résultat | Preuve |
+|---|---|---|
+| `50496352607` Supply chain security | PASS | Trivy 0 HIGH/0 CRITICAL, SBOM 9 packages, Cosign sign + verify |
+| `50497817299` Kubernetes runtime validation | FAIL global | Kind PASS, Kyverno 9/9 PASS, Suricata 0/1 alert, Tetragon 0/1 event |
 
 ## Supply chain
 
