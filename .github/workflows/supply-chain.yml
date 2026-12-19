@@ -42,6 +42,14 @@ jobs:
         uses: anchore/sbom-action/download-syft@v0.20.6
       - name: Generate SPDX SBOM
         run: syft "$IMAGE_REF" -o spdx-json=sbom-spdx.json
+      - name: Report SBOM package count
+        run: |
+          python3 - <<'PY'
+          import json
+          with open("sbom-spdx.json", encoding="utf-8") as f:
+              sbom = json.load(f)
+          print(f"SBOM package count: {len(sbom.get('packages', []))}")
+          PY
       - name: Upload SBOM
         uses: actions/upload-artifact@v4.6.2
         with:
@@ -49,10 +57,10 @@ jobs:
           path: sbom-spdx.json
           if-no-files-found: error
       - name: Install Cosign
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: sigstore/cosign-installer@v3.9.0
       - name: Push and keylessly sign on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
