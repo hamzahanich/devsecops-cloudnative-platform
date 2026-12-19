@@ -66,6 +66,6 @@ for attempt in $(seq 1 30); do
   sleep 2
 done
 
-echo "[FAIL] No matching EVE JSON alert appeared. Check the sensor logs and cni0 capture."
+echo "[FAIL] No matching EVE JSON alert appeared. Check the sensor logs and $CAPTURE_INTERFACE capture."
 kubectl logs -n "$SENSOR_NS" "$SENSOR_POD" --tail=80 || true
 exit 1
