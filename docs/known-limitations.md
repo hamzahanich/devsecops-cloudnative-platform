@@ -11,3 +11,6 @@
 - Kubernetes NetworkPolicy only has effect when the active CNI enforces it. No quarantine controller exists.
 - Prometheus/Grafana are optional and provide metrics only. There are no custom security alert rules or a SIEM.
 - The repository does not provide automatic eBPF policy validation on every supported kernel/CNI combination; runtime tests are environment-specific.
+- This validation environment cannot start a local Kubernetes cluster: Kyverno, Tetragon and live Suricata tests are NOT VERIFIED.
+- Local Trivy found 6 HIGH findings in Go 1.27.4; rebuild with Go 1.27.5 and rescan before publication.
+- Local Cosign verification is blocked by Sigstore CDN DNS resolution; a historical GitHub Actions run did execute signing and verification successfully on main.

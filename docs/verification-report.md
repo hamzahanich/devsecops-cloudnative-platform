@@ -1,20 +1,60 @@
-# Verification report
+# Rapport de vérification
 
-This report separates CI checks from live-cluster behavior. The authoring environment has no access to the user's K3s cluster, so current-head runtime scenarios remain NOT VERIFIED until run there.
+Date: 19 décembre 2026.
 
-## Evidence on main
+Ce rapport sépare validation statique, exécution CI historique et tests Kubernetes réels.
 
-| Area | CI or static result | Live runtime result | Scope and limitations |
+## Résultats numériques
+
+| Domaine | Tests | Passés | Échoués | Résultat réel |
+|---|---:|---:|---:|---|
+| Syntaxe shell | 14 | 14 | 0 | PASS |
+| YAML / yamllint | 1 commande sur les répertoires configurés | 1 | 0 | PASS avec avertissements de longueur de ligne |
+| Configuration Suricata | 1 | 1 | 0 | PASS, 1 règle chargée |
+| Build Docker | 1 | 1 | 0 | PASS, image `secured-app:demo` créée |
+| Trivy local | 1 | 0 | 1 | 6 HIGH, 0 CRITICAL sur le binaire compilé localement avec Go 1.27.4 |
+| Syft local | 1 | 1 | 0 | 9 packages, 946 fichiers |
+| Kyverno | 0 exécuté | 0 | 0 | NON VÉRIFIÉ, aucun cluster Kubernetes disponible |
+| Tetragon | 0 exécuté | 0 | 0 | NON VÉRIFIÉ |
+| Suricata live | 0 exécuté | 0 | 0 | NON VÉRIFIÉ |
+| Signature Cosign locale | 0 vérifié | 0 | 0 | NON VÉRIFIÉ à cause du DNS Sigstore |
+
+## Supply chain
+
+Scan local:
+- Trivy 0.77.0 contre l’image Docker exportée.
+- Résultat: 6 HIGH, 0 CRITICAL, toutes liées à `stdlib` Go 1.27.4.
+- Le workflow utilise désormais Go 1.27.5 explicitement afin de supprimer ces CVE.
+- `supply-chain/reports/trivy-vuln-report.json` contient le résultat brut local.
+
+SBOM:
+- Syft 1.58.0.
+- 9 packages déclarés dans SPDX.
+- Les fichiers générés sont sous `supply-chain/reports/`.
+
+GHCR / Cosign:
+- Le manifeste GitHub `ghcr.io/hamzahanich/devsecops-cloudnative-platform/secured-app:5e718a630ed39568ab3267439ef82761a0f501dd` est accessible.
+- Le workflow principal réussi `48796281808` a publié et signé l’image, puis exécuté sa vérification Cosign.
+- La vérification locale a échoué avant vérification de signature à cause du DNS Sigstore (`tuf-repo-cdn.sigstore.dev`).
+
+## GitHub Actions
+
+| Run | Branche | Résultat | Importance |
 |---|---|---|---|
-| Shell and YAML | PASS: shell syntax and yamllint passed in repository validation | NOT VERIFIED on current head | YAML lint checks syntax, not Kyverno admission behavior |
-| Kyverno | Policies retained for Pods and Deployments; policy YAML passed yamllint | NOT VERIFIED on current head | Run admission scenarios against the deployed Kyverno version |
-| Tetragon | Four observational TracingPolicies retained | NOT VERIFIED on current head; earlier user-reported test passed before the refocus | Detection depends on kernel hooks and exporter configuration; no claim of SIGKILL enforcement |
-| Suricata | PASS: Suricata 8.0.8 config and custom rule validation; Kustomize render passed in CI | NOT VERIFIED on a live K3s node | IDS only; AF_PACKET capture scoped to same-node Pod traffic on `cni0` |
-| Trivy | PASS: image scan completed in the main-branch supply-chain workflow | N/A | HIGH/CRITICAL findings fail the workflow |
-| Syft | PASS: SPDX SBOM generated and uploaded as a CI artifact | N/A | Artifact retention follows GitHub Actions settings |
-| Cosign | PASS: keyless signing and verification completed in the main-branch supply-chain workflow | N/A | Verification identity is tied to the configured GitHub Actions workflow |
+| Repository validation `48796281772` | main | success | validation shell/YAML |
+| Supply chain `48796281808` | main | success | build, Trivy, SBOM, push, signature et vérification |
+| Repository validation branche `fix/runtime-audit` `49768772340` | fix/runtime-audit | success | validation repository |
+| Supply chain branche `fix/runtime-audit` `49768772531` | fix/runtime-audit | failure | Trivy a trouvé 5 HIGH fixées dans Go 1.27.5 |
 
-## Commands for live verification
+## Tests Kubernetes
+
+Les deux tentatives de créer un cluster local (K3d puis Kind) ont échoué à cause de l’infrastructure Docker/infrastructure réseau de l’environnement:
+- K3d n’a pas terminé la préparation DNS K3s.
+- Kind a échoué dans le démarrage du kubelet avec des contrôles cgroup/iptables.
+
+Les commandes exactes sont dans `docs/demo-runbook.md`. Ne pas remplacer les résultats live par les scripts statiques.
+
+## Commandes live
 
     make all
     ./scenarios/02-test-kyverno-prevention.sh

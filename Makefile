@@ -37,6 +37,7 @@ suricata:
 	@bash suricata/install-suricata.sh
 
 supply-chain:
+	@CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o supply-chain/secured-app ./supply-chain
 	@docker build -f supply-chain/Dockerfile.demo -t "$(IMAGE)" .
 	@bash supply-chain/scan-trivy.sh "$(IMAGE)"
 	@bash supply-chain/generate-sbom.sh "$(IMAGE)"

@@ -1,4 +1,6 @@
-# Kubernetes Security Lab
+# Sécurisation et détection d’intrusions sur un cluster Kubernetes
+
+Projet personnel 2026 — `hamzahanich/devsecops-cloudnative-platform`
 
 A small Blue Team learning project on K3s. It demonstrates admission prevention, runtime event detection, network IDS, and image supply-chain checks. Treat configured controls as implemented; treat live results as verified only after running their test scripts on your cluster.
 

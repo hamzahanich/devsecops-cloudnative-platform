@@ -24,8 +24,9 @@ if [ -z "$SENSOR_POD" ] || [ -z "$NODE" ]; then
   echo "[FAIL] Suricata DaemonSet has no scheduled sensor pod."
   exit 1
 fi
-if ! kubectl exec -n "$SENSOR_NS" "$SENSOR_POD" -- test -d /sys/class/net/cni0; then
-  echo "[FAIL] cni0 is missing in the selected node network namespace."
+CAPTURE_INTERFACE="${SURICATA_CAPTURE_INTERFACE:-cni0}"
+if ! kubectl exec -n "$SENSOR_NS" "$SENSOR_POD" -- test -d "/sys/class/net/$CAPTURE_INTERFACE"; then
+  echo "[FAIL] $CAPTURE_INTERFACE is missing in the selected node network namespace."
   exit 1
 fi
 

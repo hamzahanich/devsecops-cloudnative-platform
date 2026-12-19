@@ -20,6 +20,13 @@ jobs:
       IMAGE_REF: ghcr.io/hamzahanich/devsecops-cloudnative-platform/secured-app:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install fixed Go toolchain
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Build static demo binary
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o supply-chain/secured-app ./supply-chain
       - name: Build demo image
         run: docker build -f supply-chain/Dockerfile.demo -t "$IMAGE_REF" .
       - name: Scan image with Trivy

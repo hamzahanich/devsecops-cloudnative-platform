@@ -1,0 +1,53 @@
+name: Kubernetes runtime validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  kind-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create temporary Kind cluster
+        uses: helm/kind-action@v1.12.0
+        with:
+          cluster_name: devsecops-ci
+          wait: 180s
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Deploy Kyverno and run admission tests
+        run: |
+          bash kyverno/install-kyverno.sh
+          ./scenarios/02-test-kyverno-prevention.sh
+          ./scenarios/03-test-supply-chain-verification.sh
+
+      - name: Deploy Suricata for Kind eth0
+        run: |
+          sed -i 's/interface: cni0/interface: eth0/' suricata/config/suricata.yaml
+          bash suricata/install-suricata.sh
+          bash suricata/validate-config.sh
+
+      - name: Generate and verify Suricata alert
+        env:
+          SURICATA_CAPTURE_INTERFACE: eth0
+        run: ./suricata/test-suricata-detection.sh
+
+      - name: Deploy Tetragon and attempt runtime detection
+        run: |
+          bash ebpf-tetragon/install-tetragon.sh
+          ./scenarios/01-test-tetragon-detection.sh
+
+      - name: Summarize runtime components
+        if: always()
+        run: |
+          kubectl get nodes
+          kubectl get pods -A

@@ -2,6 +2,7 @@
 supply-chain/keys/*.key
 *.key
 *.pem
+supply-chain/secured-app
 
 # Ignorer les rapports temporaires volumineux
 supply-chain/reports/*

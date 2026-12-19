@@ -28,3 +28,5 @@
 **Why retain NetworkPolicy?** It is a simple static deny-by-default control for secured-apps, assuming the CNI enforces NetworkPolicy. It is not an automated response.
 
 **What is not verified?** Any behavior that requires the target cluster or a successful CI execution is labeled NOT VERIFIED in docs/verification-report.md.
+
+**Que peut-on montrer sans inventer de résultat ?** Montrer le build Docker réussi, la validation Suricata réussie, les 9 packages Syft, les chiffres Trivy locaux et les runs GitHub Actions historiques. Distinguer clairement chaque test live encore NON VÉRIFIÉ.
