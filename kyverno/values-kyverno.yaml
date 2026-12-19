@@ -4,7 +4,7 @@
 admissionController:
   replicas: 1
   serviceMonitor:
-    enabled: true
+    enabled: false
   resources:
     limits:
       cpu: 500m
