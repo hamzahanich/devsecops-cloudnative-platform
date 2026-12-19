@@ -34,6 +34,13 @@ spec:
           HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
       ports:
         - containerPort: 8080
+      readinessProbe:
+        tcpSocket:
+          port: 8080
+        initialDelaySeconds: 1
+        periodSeconds: 1
+        timeoutSeconds: 1
+        failureThreshold: 10
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
