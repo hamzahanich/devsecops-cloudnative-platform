@@ -7,7 +7,7 @@ tetragon:
     enabled: true
     port: 2112
     serviceMonitor:
-      enabled: true
+      enabled: false
       labels:
         release: prometheus
 
