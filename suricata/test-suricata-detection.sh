@@ -34,22 +34,25 @@ kubectl label node "$NODE" "$NODE_LABEL=suricata" --overwrite >/dev/null
 LABEL_ADDED=1
 kubectl apply -f "$BASE_DIR/suricata/test/workloads.yaml"
 kubectl wait -n "$TEST_NS" --for=condition=Ready pod/suricata-http-server --timeout=120s
+kubectl wait -n "$TEST_NS" --for=condition=Ready pod/suricata-http-client --timeout=120s
 
-phase=""
-for attempt in $(seq 1 60); do
-  phase="$(kubectl get pod -n "$TEST_NS" suricata-http-client -o jsonpath='{.status.phase}' 2>/dev/null || true)"
-  if [ "$phase" = Succeeded ]; then
+SERVER_IP="$(kubectl get pod -n "$TEST_NS" suricata-http-server -o jsonpath='{.status.podIP}')"
+if [ -z "$SERVER_IP" ]; then
+  echo "[FAIL] Could not obtain the test server Pod IP."
+  exit 1
+fi
+
+REQUEST_OK=false
+for attempt in $(seq 1 15); do
+  if kubectl exec -n "$TEST_NS" suricata-http-client -- python -c \
+    "import urllib.request; r=urllib.request.urlopen('http://$SERVER_IP:8080/suricata-test?marker=lab', timeout=20); print('HTTP status:', r.status); raise SystemExit(0 if r.status == 200 else 1)"; then
+    REQUEST_OK=true
     break
-  elif [ "$phase" = Failed ]; then
-    kubectl logs -n "$TEST_NS" suricata-http-client || true
-    echo "[FAIL] The HTTP marker request did not complete."
-    exit 1
   fi
   sleep 2
 done
-if [ "$phase" != Succeeded ]; then
-  kubectl describe pod -n "$TEST_NS" suricata-http-client || true
-  echo "[FAIL] Timed out waiting for the HTTP marker request."
+if [ "$REQUEST_OK" != true ]; then
+  echo "[FAIL] The direct HTTP marker request did not complete."
   exit 1
 fi
 

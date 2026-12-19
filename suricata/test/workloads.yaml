@@ -81,10 +81,8 @@ spec:
       command: ["python", "-c"]
       args:
         - |
-          import urllib.request
-          response = urllib.request.urlopen("http://suricata-http-server:8080/suricata-test?marker=lab", timeout=20)
-          print("HTTP status:", response.status)
-          raise SystemExit(0 if response.status == 200 else 1)
+          import time
+          time.sleep(3600)
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
